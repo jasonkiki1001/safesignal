@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SAFE SIGNAL 워치 앱 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Sans+Thai:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Arabic:wght@400;700&family=Black+Han+Sans&display=swap">
+<style>
+/* Layout: watch device on the left (round Wear OS or square), demo control panel on the right (stacks below on phones). Watch UI is black with large type; alerts fill the dial in the hazard colour with a progress ring for the vibration level. */
+:root{
+  --bg:#F2F4F6; --surface:#FFFFFF; --ink:#191F28; --sub:#4E5968; --muted:#8B95A1; --line:#E5E8EB;
+  --brand:#E2560B; --ok:#1E9E5A;
+  --fire:#E5383B; --earthquake:#D9730D; --flood:#2272EB; --typhoon:#7048E8; --general:#5B6574; --safety:#B08800;
+  --w-bg:#000; --w-chip:#1C1D21; --w-chip2:#2A2C31; --w-sub:#9EA6B2;
+  --f-body:"Noto Sans KR","Noto Sans Thai","Noto Sans Devanagari","Noto Sans Arabic",-apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;
+  --f-display:"Black Han Sans","Noto Sans KR",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.stage{min-height:100%;display:flex;align-items:center;justify-content:center;gap:48px;padding:28px 16px;flex-wrap:wrap}
+
+/* device */
+.device{display:flex;flex-direction:column;align-items:center;gap:14px}
+.body{position:relative;width:340px;height:340px;border-radius:50%;background:linear-gradient(145deg,#3A3D44,#14161A);padding:16px;box-shadow:0 24px 50px rgba(0,0,0,.35),inset 0 2px 3px rgba(255,255,255,.15)}
+.body::before,.body::after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:150px;height:70px;background:#1B1D22;z-index:-1;border-radius:18px}
+.body::before{top:-52px}
+.body::after{bottom:-52px}
+.square .body{border-radius:76px;width:310px;height:360px}
+.btn-side{position:absolute;right:-9px;width:12px;height:42px;border-radius:5px;background:#2A2D33;border:0;padding:0}
+.btn-side.top{top:96px}
+.btn-side.bot{top:162px}
+.square .btn-side.top{top:96px;height:62px;border-radius:8px;background:#C25A1E}
+.square .btn-side.bot{top:186px}
+.screen{position:relative;width:100%;height:100%;border-radius:50%;background:var(--w-bg);color:#fff;overflow:hidden}
+.square .screen{border-radius:60px}
+.device.buzz .body{animation:buzz .12s linear infinite}
+@keyframes buzz{0%{transform:translate(0,0)}25%{transform:translate(-2px,1px)}50%{transform:translate(2px,-1px)}75%{transform:translate(-1px,-1px)}}
+.dev-cap{font-size:13px;color:var(--muted);margin-top:48px}
+
+/* watch views */
+.v{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;overflow-y:auto;scrollbar-width:none;padding:40px 34px 46px}
+.v::-webkit-scrollbar{display:none}
+.square .v{padding:30px 22px 34px}
+.v.center{justify-content:center;text-align:center}
+.topbar{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--w-sub);margin-bottom:8px;flex:none;width:100%;position:relative}
+.back{position:absolute;left:0;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:var(--w-chip);color:#fff;display:grid;place-items:center;padding:0}
+.back svg{width:16px;height:16px}
+.time{font-size:15px;font-weight:700;color:#fff}
+.chip{width:100%;display:flex;align-items:center;gap:10px;border:0;background:var(--w-chip);color:#fff;border-radius:26px;padding:11px 14px;text-align:start;margin-top:6px;flex:none;min-height:52px}
+.chip .ic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--c,#3B3D42);color:#fff}
+.chip .ic svg{width:17px;height:17px}
+.chip b{display:block;font-size:14.5px;font-weight:700;line-height:1.25}
+.chip small{display:block;font-size:11.5px;color:var(--w-sub);line-height:1.25}
+.chip .grow{flex:1;min-width:0}
+.chip.status{background:#13301F}
+.wtitle{font-size:13.5px;font-weight:700;color:var(--brand);margin:-2px 0 4px;flex:none;display:flex;align-items:center;gap:5px}
+.chip.status .ic{background:var(--ok)}
+.chip.live{background:var(--h)}
+.chip.live .ic{background:rgba(255,255,255,.25)}
+.chip.live small{color:rgba(255,255,255,.85)}
+.tog{flex:none;width:36px;height:22px;border-radius:999px;background:#4A4D53;position:relative}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.tog.on{background:var(--brand)}
+.tog.on::after{transform:translateX(14px)}
+
+/* face */
+.face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:radial-gradient(circle at 50% 30%,#1E2230,#000 70%);color:#fff;width:100%;padding:0}
+.face .date{font-size:14px;color:var(--w-sub);font-weight:500}
+.face .clock{font-size:76px;font-weight:300;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.face .comp{display:flex;align-items:center;gap:6px;margin-top:10px;background:#1F2228;border-radius:999px;padding:6px 12px;font-size:12.5px}
+.face .comp i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.face .comp.live i{background:var(--fire)}
+.face .moon{display:flex;align-items:center;gap:5px;font-size:12px;color:#F7D07A;margin-top:4px}
+.mark-bars{display:flex;gap:2px;align-items:flex-end;height:13px}
+.mark-bars i{display:block;width:3px;background:var(--brand);border-radius:1px}
+
+/* alert */
+.alert{position:absolute;inset:0;background:var(--h);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 34px;color:#fff}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:flash var(--rate,1.2s) steps(1,end) infinite}
+@keyframes flash{50%{opacity:.55}}
+.ring{position:absolute;inset:4px;pointer-events:none}
+.ring circle{fill:none;stroke-width:7}
+.square .ring{display:none}
+.alert > *:not(.ring):not(.flash){position:relative;flex:none}
+.alert .lv{font-size:12px;font-weight:700;opacity:.92}
+.alert svg.hz{width:38px;height:38px;margin:4px 0 2px}
+.alert .nm{font-family:var(--f-display);font-size:40px;line-height:1.05}
+.alert .one{font-size:16px;font-weight:700;line-height:1.3;margin-top:6px;max-width:230px}
+.alert .vib{font-size:11.5px;opacity:.9;margin-top:6px}
+.okbtn{margin-top:12px;border:0;background:#191F28;color:#fff;border-radius:999px;padding:11px 30px;font-size:16px;font-weight:700}
+.square .alert .bars{display:flex;gap:4px;margin-top:6px}
+.square .alert .bars i{width:28px;height:5px;border-radius:3px;background:#fff;opacity:.3}
+.square .alert .bars i.on{opacity:1}
+.alert .bars{display:none}
+.square .alert .bars{display:flex}
+
+/* after / lists */
+.hdr{font-size:15px;font-weight:700;text-align:center;margin:2px 0 4px;flex:none}
+.hdr.h{color:var(--h)}
+.step{width:100%;display:flex;gap:8px;align-items:flex-start;background:var(--w-chip);border-radius:18px;padding:10px 12px;margin-top:6px;font-size:13.5px;line-height:1.35;flex:none}
+.step span{flex:none;width:20px;height:20px;border-radius:50%;background:var(--h);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.row2{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;flex:none}
+.pill{border:0;border-radius:999px;padding:11px 6px;font-size:13px;font-weight:700;background:var(--w-chip2);color:#fff;line-height:1.25}
+.pill.ok{background:#1E3A2A;color:#5FD796}
+.pill.help{background:var(--fire)}
+.pill.sos{background:var(--fire)}
+.done{display:flex;flex-direction:column;align-items:center;gap:8px}
+.done .tick{width:62px;height:62px;border-radius:50%;background:var(--ok);display:grid;place-items:center}
+.done .tick svg{width:32px;height:32px}
+.done b{font-size:17px;line-height:1.3}
+.done small{font-size:12.5px;color:var(--w-sub)}
+.big119{font-size:40px;font-weight:900;color:var(--fire);line-height:1}
+.hold{width:100%;margin-top:10px;border:0;border-radius:999px;background:var(--fire);color:#fff;padding:13px;font-size:15px;font-weight:900}
+
+/* panel */
+.panel{width:min(420px,100%);background:var(--surface);border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:18px;box-shadow:0 4px 18px rgba(14,26,43,.06)}
+.panel h1{font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px}
+.panel h1 .mark-bars{height:18px}
+.panel h1 .mark-bars i{width:4px}
+.panel .lead{font-size:13.5px;color:var(--sub);margin-top:-10px}
+.grp{display:flex;flex-direction:column;gap:8px}
+.grp > span{font-size:13px;font-weight:700;color:var(--muted)}
+.tests{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tests button{border:0;background:var(--bg);border-radius:12px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13.5px;font-weight:700}
+.tests button svg{width:20px;height:20px;color:var(--h)}
+.tests button small{font-size:10.5px;color:var(--muted);font-weight:500}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:4px;background:var(--bg);border-radius:12px;padding:4px}
+.seg button{border:0;background:none;border-radius:9px;padding:8px 4px;font-size:13.5px;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+select{font:inherit;font-size:14.5px;border:0;background:var(--bg);border-radius:12px;padding:10px 12px;color:var(--ink)}
+.log{font-size:13px;color:var(--sub);background:var(--bg);border-radius:12px;padding:10px 12px;min-height:44px}
+.notes{font-size:12.5px;color:var(--muted);line-height:1.55;margin:0;padding-left:18px}
+@media (prefers-reduced-motion: reduce){.flash.go{animation:none;opacity:.2}.device.buzz .body{animation:none}.tog::after{transition:none}}
+
+/* v3 additions */
+.face{position:absolute;inset:0;padding:0;background:none}
+.face-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:radial-gradient(circle at 50% 30%,#1E2230,#000 70%);color:#fff;width:100%;padding:0}
+.face-in .date{font-size:14px;color:var(--w-sub);font-weight:500}
+.face-in .clock{font-size:76px;font-weight:300;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.face-in .comp,.face.aod .comp{display:flex;align-items:center;gap:6px;margin-top:10px;background:#1F2228;border-radius:999px;padding:6px 12px;font-size:12.5px;color:#fff}
+.face-in .comp.live{background:#3A1416}
+.face-in .comp.bad{background:#3A1416;color:#FF8A8A}
+.face-in .moon,.face.aod .moon{display:flex;align-items:center;gap:5px;font-size:12px;color:#F7D07A;margin-top:4px}
+.face.aod{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:0;width:100%;background:#000;color:#7C838D}
+.face.aod .clock{font-size:70px;font-weight:300;line-height:1;color:#8A9099}
+.face.aod .moon{color:#6B6450}
+.face.aod .comp.dim{background:#111;color:#7C838D}
+.dots{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:5px;border:0;background:none;padding:6px}
+.dots i{width:6px;height:6px;border-radius:50%;background:#555}
+.dots i.on{background:#fff}
+.tile{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:34px;text-align:center;background:#000}
+.tile-ring{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:#13301F;color:#5FD796;border:4px solid #1E9E5A}
+.tile-ring svg{width:32px;height:32px}
+.tile-ring.live{background:var(--h);border-color:#fff;color:#fff}
+.tile-ring.bad{background:#3A1416;border-color:var(--fire);color:#FF8A8A}
+.tile-t{font-size:16px;font-weight:700;margin-top:6px}
+.tile-s{font-size:12px;color:var(--w-sub)}
+.tile-btns{display:flex;gap:10px;margin-top:10px}
+.tile-btns button{width:54px;height:54px;border-radius:50%;border:0;background:var(--c);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:900}
+.tile-btns svg{width:24px;height:24px}
+.chip.bad{background:#3A1416}
+.chip.bad .ic{background:var(--fire)}
+.warnic{width:56px;height:56px;border-radius:50%;background:#3A1416;color:#FF8A8A;display:grid;place-items:center}
+.warnic svg{width:28px;height:28px}
+.holdbtn{position:relative;width:118px;height:118px;border-radius:50%;border:0;background:var(--fire);color:#fff;margin-top:10px;display:grid;place-items:center;padding:14px;font-size:13px;font-weight:900;line-height:1.25;touch-action:none;user-select:none;-webkit-user-select:none}
+.hring{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px)}
+.hring circle{fill:none;stroke-width:5}
+.hring circle:first-child{stroke:rgba(255,255,255,.18)}
+#hfg{stroke:#fff;stroke-linecap:round;stroke-dasharray:289.03;stroke-dashoffset:289.03}
+.ccard{width:100%;border:0;background:#2A1A12;color:#FFD9C7;border-radius:20px;padding:11px 14px;font-size:13.5px;font-weight:500;text-align:start;margin-top:6px;line-height:1.35;flex:none}
+.cardbig{position:absolute;inset:0;border:0;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:40px 38px;text-align:center}
+.cb-main{font-size:24px;font-weight:900;line-height:1.3;word-break:keep-all}
+.cb-sub{font-size:13px;color:#555;line-height:1.35}
+.cardbig small{font-size:11px;color:#999;margin-top:4px}
+.prow{width:100%;display:flex;align-items:center;gap:10px;border:0;background:var(--w-chip);color:#fff;border-radius:20px;padding:11px 14px;margin-top:6px;flex:none}
+.prow b{width:62px;flex:none;font-size:13px;text-align:start}
+.pbars{flex:1;display:flex;height:8px}
+.pbars i{height:100%;border-radius:2px}
+.pbars i.on{background:var(--h)}
+.sunic{width:46px;height:46px;border-radius:50%;background:#3A2E0E;color:#F7D07A;display:grid;place-items:center;flex:none;margin-top:4px}
+.sunic svg{width:26px;height:26px}
+.wtoast{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#111;font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:999px;white-space:nowrap;z-index:5}
+.body{position:relative}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="device" id="device">
+    <div class="body">
+      <button class="btn-side top" data-a="home" aria-label="홈 버튼"></button>
+      <button class="btn-side bot" data-a="back" aria-label="뒤로 버튼"></button>
+      <div class="screen" id="screen"></div><div class="wtoast" id="wtoast" role="status" hidden></div>
+    </div>
+    <span class="dev-cap" id="devcap">갤럭시워치 · One UI Watch 기준 시안</span>
+  </div>
+  <aside class="panel">
+    <h1><span class="mark-bars" aria-hidden="true"><i style="height:40%"></i><i style="height:100%"></i><i style="height:40%"></i><i style="height:70%"></i></span>SAFE SIGNAL 워치 앱</h1>
+    <p class="lead">휴대폰이 받은 재난문자를 블루투스로 받아 진동과 화면 점멸로 알립니다. 시연용 화면이며 실제 기기와 연결되어 있지 않습니다.</p>
+    <div class="grp"><span>재난 알림 보내기</span><div class="tests" id="tests"></div></div>
+    <div class="grp"><span>수면 모드</span><div class="seg" id="sleepSeg"></div></div>
+    <div class="grp"><span>시간 흐름</span><div class="seg" id="stateSeg"></div></div>
+    <div class="grp"><span>휴대폰 연결 (블루투스)</span><div class="seg" id="connSeg"></div></div>
+    <div class="grp"><label for="lang" style="font-size:13px;font-weight:700;color:var(--muted)">휴대폰 앱 언어 (워치가 그대로 따라감)</label><select id="lang"></select></div>
+    <div class="grp"><span>워치 상태</span><div class="log" id="log" aria-live="polite"></div></div>
+    <ul class="notes">
+      <li>워치 오른쪽 위 버튼은 홈, 아래 버튼은 뒤로입니다. 시계 화면을 왼쪽으로 밀거나 아래 점을 누르면 타일이 나옵니다.</li>
+      <li>[잠들기]를 누른 뒤 지진·화재 알림을 보내면 꺼져 있던 화면이 켜지며 깨웁니다.</li>
+      <li>119 문자 신고는 버튼을 길게 눌러야 보내집니다.</li>
+      <li>수면 모드에서 폭염(안전안내문자)은 진동 없이 아침 요약으로 갑니다.</li>
+      <li>진동은 확인을 누를 때까지 6초마다 세집니다. 화면 가장자리 링이 단계를 보여 줍니다.</li>
+      <li>워치에서 확인하면 휴대폰 알림 진동도 함께 멈춥니다.</li>
+    </ul>
+  </aside>
+</div>
+<script>
+const DATA={"L":["ko","en","zh-Hans","ja","vi","th","ru","ar","ne"],"W":{"noAlert":["재난문자 없음","No alerts","没有灾害短信","災害情報なし","Không có cảnh báo","ไม่มีการแจ้งเตือน","Оповещений нет","لا تنبيهات","कुनै सूचना छैन"],"sleep":["수면 모드","Sleep mode","睡眠模式","睡眠モード","Chế độ ngủ","โหมดนอนหลับ","Режим сна","وضع النوم","निद्रा मोड"],"on":["켜짐","On","开","オン","Bật","เปิด","Вкл.","تشغيل","अन"],"off":["꺼짐","Off","关","オフ","Tắt","ปิด","Выкл.","إيقاف","अफ"],"sleepSub":["위급·긴급만 깨워요","Emergencies only","仅紧急警报唤醒","緊急時のみ起こす","Chỉ khi khẩn cấp","เฉพาะเหตุฉุกเฉิน","Только экстренные","الطوارئ فقط","आपतकालीन मात्र"],"sos":["119 문자 신고","Text 119","119短信报警","119番メール通報","Nhắn tin 119","แจ้ง 119","Сообщение в 119","بلاغ إلى 119","119 मा सन्देश"],"checkin":["안부 알리기","Check in","报平安","安否を知らせる","Báo an toàn","แจ้งว่าปลอดภัย","Сообщить о себе","طمأنة","खबर दिनुहोस्"],"recent":["최근 알림","Recent alerts","最近警报","最近の通知","Cảnh báo gần đây","การแจ้งเตือนล่าสุด","Недавние","الأخيرة","हालका सूचना"],"phoneOk":["휴대폰 연결됨","Phone connected","已连接手机","スマホ接続中","Đã kết nối điện thoại","เชื่อมต่อโทรศัพท์แล้ว","Телефон подключён","الهاتف متصل","फोन जोडिएको"],"confirm":["확인했어요","Got it","已确认","確認しました","Đã xem","รับทราบ","Понятно","تم","बुझेँ"],"onPhone":["휴대폰에서 보기","Open on phone","在手机上查看","スマホで見る","Xem trên điện thoại","ดูในโทรศัพท์","Открыть на телефоне","افتح على الهاتف","फोनमा हेर्नुहोस्"],"level":["진동 {n}단계","Vibration {n}","振动{n}级","振動{n}","Rung mức {n}","สั่นระดับ {n}","Вибрация {n}","اهتزاز {n}","कम्पन {n}"],"todo":["지금 할 일","What to do","现在要做的事","今すること","Việc cần làm","สิ่งที่ต้องทำ","Что делать","ماذا تفعل","अहिले गर्नुपर्ने"],"safe":["안전해요","I'm safe","我很安全","無事です","Tôi an toàn","ฉันปลอดภัย","Я в безопасности","أنا بخير","म सुरक्षित छु"],"help":["도움이 필요해요","I need help","我需要帮助","助けが必要です","Tôi cần giúp đỡ","ฉันต้องการความช่วยเหลือ","Мне нужна помощь","أحتاج مساعدة","मलाई मद्दत चाहियो"],"what":["무슨 일인가요?","What's happening?","发生了什么？","何がありましたか？","Chuyện gì xảy ra?","เกิดอะไรขึ้น?","Что случилось?","ماذا يحدث؟","के भयो?"],"other":["기타","Other","其他","その他","Khác","อื่น ๆ","Другое","أخرى","अन्य"],"send":["보내기","Send","发送","送信","Gửi","ส่ง","Отправить","إرسال","पठाउनुहोस्"],"cancel":["취소","Cancel","取消","キャンセル","Hủy","ยกเลิก","Отмена","إلغاء","रद्द"],"sent119":["119에 문자를 보냈어요","Text sent to 119","已向119发送短信","119にメールを送りました","Đã nhắn tin 119","ส่งข้อความถึง 119 แล้ว","Сообщение отправлено в 119","أُرسلت رسالة إلى 119","119 मा सन्देश पठाइयो"],"sentSub":["위치 포함 · 일반 문자","With location · SMS","含位置 · 普通短信","位置付き・SMS","Kèm vị trí · SMS","พร้อมตำแหน่ง · SMS","С геолокацией · SMS","مع الموقع · رسالة نصية","स्थानसहित · SMS"],"sentCenter":["주민센터에 보냈어요","Sent to community center","已发送至社区中心","住民センターに送りました","Đã gửi cho phường","ส่งถึงศูนย์ชุมชนแล้ว","Отправлено в центр","أُرسل إلى المركز","समुदाय केन्द्रमा पठाइयो"],"noRecent":["아직 받은 알림이 없어요","No alerts yet","暂无警报","まだ通知はありません","Chưa có cảnh báo","ยังไม่มีการแจ้งเตือน","Пока нет оповещений","لا تنبيهات بعد","अहिलेसम्म सूचना छैन"],"morning":["아침 요약","Morning summary","早间摘要","朝のまとめ","Tóm tắt buổi sáng","สรุปตอนเช้า","Утренняя сводка","ملخص الصباح","बिहानको सारांश"],"sendingSos":["119에 보낼까요?","Send to 119?","发送给119吗？","119に送りますか？","Gửi đến 119?","ส่งถึง 119 ไหม?","Отправить в 119?","إرسال إلى 119؟","119 मा पठाउने?"],"appName":["SAFE SIGNAL","SAFE SIGNAL","SAFE SIGNAL","SAFE SIGNAL","SAFE SIGNAL","SAFE SIGNAL","SAFE SIGNAL","SAFE SIGNAL","SAFE SIGNAL"],"tapOpen":["눌러서 열기","Tap to open","点按打开","タップで開く","Chạm để mở","แตะเพื่อเปิด","Нажмите, чтобы открыть","اضغط للفتح","खोल्न थिच्नुहोस्"],"confirmed":["확인함","Confirmed","已确认","確認済み","Đã xác nhận","ยืนยันแล้ว","Подтверждено","تم التأكيد","पुष्टि भयो"],"stopped":["휴대폰 진동도 멈췄어요","Phone vibration stopped too","手机振动也已停止","スマホの振動も止めました","Điện thoại cũng ngừng rung","โทรศัพท์หยุดสั่นด้วย","Телефон тоже перестал вибрировать","توقف اهتزاز الهاتف أيضًا","फोनको कम्पन पनि रोकियो"],"disc":["휴대폰 연결 끊김","Phone disconnected","手机已断开","スマホ未接続","Mất kết nối điện thoại","ขาดการเชื่อมต่อโทรศัพท์","Телефон отключён","الهاتف غير متصل","फोन विच्छेद"],"discSub":["재난문자를 받을 수 없어요","Alerts cannot reach the watch","无法接收灾害短信","災害情報を受け取れません","Không nhận được cảnh báo","รับข้อความภัยพิบัติไม่ได้","Оповещения не приходят","لا يمكن استلام التنبيهات","सूचना आउन सक्दैन"],"needPhone":["휴대폰 연결이 필요해요","Phone connection needed","需要连接手机","スマホとの接続が必要です","Cần kết nối điện thoại","ต้องเชื่อมต่อโทรศัพท์","Нужно подключение к телефону","يلزم الاتصال بالهاتف","फोन जडान चाहिन्छ"],"hold":["길게 눌러 보내기","Hold to send","长按发送","長押しで送信","Nhấn giữ để gửi","กดค้างเพื่อส่ง","Удерживайте для отправки","اضغط مطولاً للإرسال","पठाउन थिचिराख्नुहोस्"],"cards":["소통카드","Cards","沟通卡","会話カード","Thẻ","บัตรสื่อสาร","Карточки","البطاقات","कार्ड"],"tapClose":["눌러서 닫기","Tap to close","点按关闭","タップで閉じる","Chạm để đóng","แตะเพื่อปิด","Нажмите, чтобы закрыть","اضغط للإغلاق","बन्द गर्न थिच्नुहोस्"],"morningT":["자는 동안 온 안전안내","Safety notices while you slept","睡眠期间的安全提示","寝ている間の安全情報","Thông báo an toàn khi bạn ngủ","ประกาศความปลอดภัยระหว่างนอน","Уведомления, пока вы спали","إشعارات أثناء نومك","सुतेको बेलाका सुरक्षा सूचना"],"goodMorning":["좋은 아침이에요","Good morning","早上好","おはようございます","Chào buổi sáng","อรุณสวัสดิ์","Доброе утро","صباح الخير","शुभ प्रभात"],"pattern":["진동 패턴","Vibration patterns","振动模式","振動パターン","Kiểu rung","รูปแบบการสั่น","Виброшаблоны","أنماط الاهتزاز","कम्पन ढाँचा"],"openedPhone":["휴대폰에서 열었어요","Opened on phone","已在手机上打开","スマホで開きました","Đã mở trên điện thoại","เปิดในโทรศัพท์แล้ว","Открыто на телефоне","فُتح على الهاتف","फोनमा खोलियो"],"swipe":["밀어서 타일 보기","Swipe for tile","滑动查看卡片","スワイプでタイル","Vuốt để xem ô","ปัดเพื่อดูไทล์","Смахните для плитки","اسحب للبطاقة","टाइलका लागि स्वाइप"],"try":["느껴보기","Try","试试","試す","Thử","ลอง","Проверить","جرّب","प्रयास"],"sending":["보내는 중…","Sending…","发送中…","送信中…","Đang gửi…","กำลังส่ง…","Отправка…","جارٍ الإرسال…","पठाउँदै…"],"none":["없음","None","无","なし","Không có","ไม่มี","Нет","لا شيء","छैन"]},"SHORT":{"earthquake":["탁자 아래로 피하세요","Get under a table","躲到桌子下面","机の下に隠れて","Chui xuống gầm bàn","หลบใต้โต๊ะ","Под стол","احتمِ تحت طاولة","टेबलमुनि लुक्नुहोस्"],"fire":["연기를 피해 대피하세요","Evacuate away from smoke","避开烟雾撤离","煙を避けて避難","Sơ tán tránh khói","อพยพหลบควัน","Уходите от дыма","أخلِ بعيدًا عن الدخان","धुवाँबाट टाढा जानुहोस्"],"flood":["높은 곳으로 가세요","Go to higher ground","前往高处","高い所へ","Lên chỗ cao","ไปที่สูง","Поднимитесь выше","اصعد إلى مكان مرتفع","अग्लो ठाउँमा जानुहोस्"],"typhoon":["밖에 나가지 마세요","Stay indoors","不要外出","外に出ないで","Đừng ra ngoài","อย่าออกนอกบ้าน","Не выходите","ابقَ في الداخل","बाहिर ननिस्कनुहोस्"],"general":["그 지역에 가지 마세요","Stay away from the area","不要前往该区域","その地域に近づかないで","Tránh xa khu vực","อย่าเข้าใกล้บริเวณนั้น","Не подходите","ابتعد عن المنطقة","त्यो क्षेत्रमा नजानुहोस्"],"safety":["물을 자주 드세요","Drink water often","多喝水","こまめに水分補給","Uống nước thường xuyên","ดื่มน้ำบ่อย ๆ","Пейте воду","اشرب الماء كثيرًا","पानी पिउनुहोस्"]},"NAMES":{"earthquake":["지진","Earthquake","地震","地震","Động đất","แผ่นดินไหว","Землетрясение","زلزال","भूकम्प"],"fire":["화재","Fire","火灾","火災","Hỏa hoạn","ไฟไหม้","Пожар","حريق","आगलागी"],"flood":["침수","Flooding","内涝","浸水","Ngập lụt","น้ำท่วม","Наводнение","فيضان","डुबान"],"typhoon":["태풍","Typhoon","台风","台風","Bão","ไต้ฝุ่น","Тайфун","إعصار","टाइफुन"],"general":["가스 누출","Gas leak","燃气泄漏","ガス漏れ","Rò rỉ khí gas","ก๊าซรั่ว","Утечка газа","تسرب غاز","ग्यास चुहावट"],"safety":["폭염","Heat wave","高温","猛暑","Nắng nóng","คลื่นความร้อน","Жара","موجة حر","तातो लहर"]},"LEVEL":{"위급재난문자":["위급재난문자","Extreme emergency alert","危急灾害短信","緊急速報（最重要）","Cảnh báo cực kỳ khẩn cấp","ข้อความภัยพิบัติวิกฤต","Экстренное оповещение","تنبيه طوارئ قصوى","अति आपतकालीन सूचना"],"긴급재난문자":["긴급재난문자","Emergency alert","紧急灾害短信","緊急速報","Cảnh báo khẩn cấp","ข้อความภัยพิบัติฉุกเฉิน","Срочное оповещение","تنبيه طوارئ","आपतकालीन सूचना"],"안전안내문자":["안전안내문자","Safety notice","安全提示短信","安全情報","Thông báo an toàn","ข้อความแนะนำความปลอดภัย","Уведомление о безопасности","إشعار سلامة","सुरक्षा सूचना"]},"STEPS":{"fire":[["낮은 자세로 코와 입을 막고 대피하세요.","Stay low and cover your nose and mouth as you leave.","压低身体，捂住口鼻撤离。","姿勢を低くし、鼻と口を覆って避難してください。","Cúi thấp người, che mũi và miệng khi thoát ra.","ก้มตัวต่ำ ปิดจมูกและปากขณะออกจากอาคาร","Пригнитесь, закройте нос и рот и выходите.","انخفض واحمِ أنفك وفمك أثناء الخروج.","निहुरिएर नाक र मुख छोपेर बाहिर निस्कनुहोस्।"],["엘리베이터 대신 계단을 이용하세요.","Use the stairs, not the elevator.","走楼梯，不要乘电梯。","エレベーターではなく階段を使ってください。","Đi cầu thang bộ, không đi thang máy.","ใช้บันได ห้ามใช้ลิฟต์","Используйте лестницу, а не лифт.","استخدم الدرج وليس المصعد.","लिफ्ट होइन, भर्याङ प्रयोग गर्नुहोस्।"],["문 손잡이가 뜨거우면 열지 마세요.","Do not open a door if its handle is hot.","门把手发烫时不要开门。","ドアノブが熱いときは開けないでください。","Không mở cửa nếu tay nắm nóng.","ห้ามเปิดประตูถ้าลูกบิดร้อน","Не открывайте дверь, если ручка горячая.","لا تفتح الباب إذا كان المقبض ساخنًا.","ढोकाको ह्यान्डल तातो छ भने नखोल्नुहोस्।"]],"earthquake":[["탁자 아래로 들어가 머리를 보호하세요.","Get under a table and protect your head.","躲到桌子下面，保护头部。","机の下に入り、頭を守ってください。","Chui xuống gầm bàn và bảo vệ đầu.","หลบใต้โต๊ะและป้องกันศีรษะ","Спрячьтесь под стол и защитите голову.","احتمِ تحت طاولة واحمِ رأسك.","टेबलमुनि बसेर टाउको जोगाउनुहोस्।"],["흔들림이 멈추면 계단으로 밖으로 나가세요.","When the shaking stops, go outside by the stairs.","摇晃停止后，走楼梯到室外。","揺れが収まったら階段で外に出てください。","Khi hết rung lắc, đi cầu thang bộ ra ngoài.","เมื่อหยุดสั่นแล้ว ให้ลงบันไดออกไปข้างนอก","Когда толчки прекратятся, выйдите на улицу по лестнице.","عندما يتوقف الاهتزاز، اخرج عبر الدرج.","हल्लिन रोकिएपछि भर्याङबाट बाहिर निस्कनुहोस्।"],["건물과 담장에서 떨어진 넓은 곳으로 가세요.","Move to an open area away from buildings and walls.","前往远离建筑物和围墙的空旷处。","建物や塀から離れた広い場所へ移動してください。","Đến nơi trống trải, xa tòa nhà và tường rào.","ไปยังที่โล่ง ห่างจากอาคารและกำแพง","Идите на открытое место подальше от зданий и стен.","توجه إلى مكان مفتوح بعيدًا عن المباني والجدران.","भवन र पर्खालबाट टाढा खुला ठाउँमा जानुहोस्।"]],"flood":[["침수된 길과 지하 공간에 들어가지 마세요.","Stay out of flooded roads and underground spaces.","不要进入积水道路和地下空间。","冠水した道路や地下空間に入らないでください。","Không đi vào đường ngập và không gian ngầm.","ห้ามเข้าไปในถนนที่น้ำท่วมและพื้นที่ใต้ดิน","Не заходите на затопленные дороги и в подземные помещения.","لا تدخل الطرق المغمورة بالمياه أو الأماكن تحت الأرض.","डुबानमा परेका सडक र भूमिगत ठाउँमा नजानुहोस्।"],["높은 곳으로 즉시 대피하세요.","Move to higher ground right away.","立即前往高处避难。","すぐに高い場所へ避難してください。","Lập tức di chuyển lên chỗ cao.","อพยพขึ้นที่สูงทันที","Сразу поднимитесь на возвышенность.","انتقل إلى مكان مرتفع فورًا.","तुरुन्तै अग्लो ठाउँमा जानुहोस्।"],["물이 흐르는 곳을 걸어서 건너지 마세요.","Do not walk through moving water.","不要徒步穿过流动的水。","流れている水の中を歩いて渡らないでください。","Không lội qua dòng nước chảy.","ห้ามเดินลุยน้ำที่ไหลเชี่ยว","Не переходите вброд текущую воду.","لا تعبر المياه الجارية سيرًا.","बगिरहेको पानी हिँडेर नतर्नुहोस्।"]],"typhoon":[["외출을 자제하고 실내에 머무르세요.","Stay indoors and avoid going out.","尽量不外出，留在室内。","外出を控え、屋内にいてください。","Hạn chế ra ngoài, ở trong nhà.","งดออกนอกบ้านและอยู่ในอาคาร","Оставайтесь дома и не выходите без необходимости.","ابقَ في الداخل وتجنب الخروج.","बाहिर ननिस्की घरभित्रै बस्नुहोस्।"],["창문에서 떨어져 있으세요.","Keep away from windows.","远离窗户。","窓から離れてください。","Tránh xa cửa sổ.","อยู่ห่างจากหน้าต่าง","Держитесь подальше от окон.","ابتعد عن النوافذ.","झ्यालबाट टाढा बस्नुहोस्।"],["강·해안·산지에 가지 마세요.","Stay away from rivers, coasts and mountains.","不要靠近河流、海岸和山区。","川・海岸・山に近づかないでください。","Không đến gần sông, bờ biển và vùng núi.","อย่าเข้าใกล้แม่น้ำ ชายฝั่ง และภูเขา","Не приближайтесь к рекам, побережью и горам.","لا تقترب من الأنهار والسواحل والجبال.","नदी, किनार र पहाडतिर नजानुहोस्।"]],"general":[["재난문자 원문을 확인하세요.","Read the official alert message.","查看官方灾害短信原文。","公式の災害メッセージ原文を確認してください。","Đọc tin nhắn cảnh báo gốc chính thức.","อ่านข้อความแจ้งเตือนต้นฉบับทางการ","Прочитайте официальное сообщение.","اقرأ رسالة الطوارئ الرسمية.","आधिकारिक आपतकालीन सन्देश पढ्नुहोस्।"],["주변 사람에게 도움을 요청하세요.","Ask people nearby for help.","向身边的人求助。","周りの人に助けを求めてください。","Nhờ người xung quanh giúp đỡ.","ขอความช่วยเหลือจากคนรอบข้าง","Попросите помощи у людей рядом.","اطلب المساعدة من الأشخاص حولك.","नजिकका मानिससँग सहयोग माग्नुहोस्।"],["위험하면 119에 문자로 신고하세요.","If you are in danger, text 119.","如有危险，请用短信报警119。","危険なときは119番にメッセージで通報してください。","Nếu gặp nguy hiểm, hãy nhắn tin cho 119.","หากอยู่ในอันตราย ให้ส่งข้อความถึง 119","Если вам угрожает опасность, отправьте SMS в 119.","إذا كنت في خطر، أرسل رسالة نصية إلى 119.","खतरामा हुनुहुन्छ भने 119 मा SMS गर्नुहोस्।"]],"safety":[["낮 12시~5시 외출을 줄이세요","Avoid going out from noon to 5 p.m.","中午12点至下午5点减少外出","12時〜17時の外出を控えてください","Hạn chế ra ngoài từ 12h đến 17h","ลดการออกนอกบ้านช่วง 12.00–17.00 น.","Не выходите с 12 до 17 часов","تجنب الخروج من الظهر حتى الخامسة","दिउँसो १२ देखि ५ बजेसम्म बाहिर कम निस्कनुहोस्"],["물을 자주 마시세요","Drink water often","多喝水","こまめに水を飲んでください","Uống nước thường xuyên","ดื่มน้ำบ่อย ๆ","Чаще пейте воду","اشرب الماء كثيرًا","बारम्बार पानी पिउनुहोस्"],["어지러우면 시원한 곳에서 쉬세요","If you feel dizzy, rest somewhere cool","头晕时请到凉爽处休息","めまいがしたら涼しい所で休んでください","Nếu chóng mặt, hãy nghỉ ở nơi mát","ถ้าเวียนหัว ให้พักในที่เย็น","При головокружении отдохните в прохладе","إذا شعرت بدوار، استرح في مكان بارد","रिंगटा लागे शीतल ठाउँमा आराम गर्नुहोस्"]]},"CARDS":{"0":["저는 청각장애가 있어 소리를 들을 수 없습니다.","I have a hearing disability and cannot hear.","我有听力障碍，听不到声音。","私は聴覚障害があり、音が聞こえません。","Tôi bị khiếm thính và không nghe được.","ฉันมีความบกพร่องทางการได้ยินและไม่ได้ยินเสียง","У меня нарушение слуха, я не слышу.","لدي إعاقة سمعية ولا أستطيع السمع.","मलाई सुन्न नसक्ने अपाङ्गता छ।"],"1":["글로 써 주시거나 화면을 보여 주세요.","Please write it down or show me your screen.","请写下来，或者给我看屏幕。","紙に書くか、画面を見せてください。","Xin hãy viết ra hoặc cho tôi xem màn hình.","กรุณาเขียนให้ดู หรือให้ดูหน้าจอ","Пожалуйста, напишите или покажите экран.","من فضلك اكتب لي أو أرني الشاشة.","कृपया लेखेर वा स्क्रिन देखाएर भन्नुहोस्।"],"10":["도와주세요. 위험한 상황입니다.","Please help me. This is dangerous.","请帮帮我，情况很危险。","助けてください。危険な状況です。","Xin hãy giúp tôi. Tình huống rất nguy hiểm.","ช่วยด้วย สถานการณ์อันตราย","Помогите, пожалуйста. Это опасно.","ساعدني من فضلك. الوضع خطير.","कृपया मद्दत गर्नुहोस्। अवस्था खतरनाक छ।"],"3":["수어 통역사가 필요합니다.","I need a sign language interpreter.","我需要手语翻译。","手話通訳が必要です。","Tôi cần phiên dịch ngôn ngữ ký hiệu.","ฉันต้องการล่ามภาษามือ","Мне нужен сурдопереводчик.","أحتاج إلى مترجم لغة إشارة.","मलाई साङ्केतिक भाषा दोभाषे चाहिन्छ।"]}};
+const LANGLIST=[['ko','한국어'],['en','English'],['zh-Hans','中文'],['ja','日本語'],['vi','Tiếng Việt'],['th','ภาษาไทย'],['ru','Русский'],['ar','العربية'],['ne','नेपाली']];
+const IC={
+ earthquake:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 21V10l6-5 6 5v11Z"/><path d="m12 9-1.5 3.5 2.5 2-1.5 3.5"/><path d="M2 8v6M22 8v6"/></svg>',
+ fire:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 22c4 0 7-2.7 7-6.8 0-3.6-2.4-5.6-3.6-8.2-.8 1.8-1.7 2.8-2.9 3.3C12.8 7 11.6 4.3 9 2c.3 3.4-4 6.3-4 11.2C5 19.3 8 22 12 22Z"/></svg>',
+ flood:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12c2 0 2-1.5 4-1.5S8 12 10 12s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/><path d="M2 17c2 0 2-1.5 4-1.5S8 17 10 17s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/><path d="M12 3v5m-2.5-2.5L12 8l2.5-2.5"/></svg>',
+ typhoon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 6c-3-3-8.5-3.5-12-1"/><path d="M3 18c3 3 8.5 3.5 12 1"/><circle cx="12" cy="12" r="3"/><path d="M15 12c0-5-3-7-7-7"/><path d="M9 12c0 5 3 7 7 7"/></svg>',
+ general:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3 2 20h20Z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>',
+ safety:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+ check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+ back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>',
+ moon:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>',
+ heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg>',
+ bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 21h4"/></svg>',
+ phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',
+ phoneOff:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M3 3l18 18"/></svg>',
+ cards:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h13v9H8l-5 4Z"/><path d="M16 9h5v9l-4-3h-6v-1"/></svg>',
+ vib:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8"/></svg>',
+ sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+};
+const MARK='<span class="mark-bars" aria-hidden="true"><i style="height:40%"></i><i style="height:100%"></i><i style="height:40%"></i><i style="height:70%"></i></span>';
+const DIS=['earthquake','fire','flood','typhoon','general','safety'];
+const LV={earthquake:'위급재난문자',fire:'긴급재난문자',flood:'긴급재난문자',typhoon:'긴급재난문자',general:'긴급재난문자',safety:'안전안내문자'};
+const URGENT=d=>d!=='safety';
+const PATTERN={earthquake:[900,250,300,250,300,800],fire:[300,250,300,250,300,800],flood:[700,700,700,700],typhoon:[400,200,400,200,1000,800],general:[1200,600,1200,600],safety:[200,900]};
+const store={get(k,d){try{const v=localStorage.getItem('ssw.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ssw.'+k,JSON.stringify(v))}catch(e){}}};
+const S={lang:store.get('lang','ko'),sleep:true,asleep:false,conn:true,stack:['face'],history:[],morning:[],live:null,sos:null,card:null};
+let A=null,holdT=null,holdStart=0;
+const $=s=>document.querySelector(s);
+const LI=()=>Math.max(0,DATA.L.indexOf(S.lang));
+const w=k=>DATA.W[k][LI()]||DATA.W[k][1];
+const nm=d=>DATA.NAMES[d][LI()]||DATA.NAMES[d][1];
+const lv=d=>DATA.LEVEL[LV[d]][LI()]||DATA.LEVEL[LV[d]][1];
+const one=d=>DATA.SHORT[d][LI()]||DATA.SHORT[d][1];
+const steps=d=>DATA.STEPS[d].map(a=>a[LI()]||a[1]);
+const card=i=>DATA.CARDS[i][LI()];
+const cardKo=i=>DATA.CARDS[i][0];
+const p2=n=>String(n).padStart(2,'0');
+const hm=ts=>{const t=new Date(ts);return t.getHours()+':'+p2(t.getMinutes())};
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function shake(ms){const d=$('#device');d.classList.add('buzz');clearTimeout(shake.t);shake.t=setTimeout(()=>d.classList.remove('buzz'),ms)}
+function log(m){$('#log').textContent=m}
+function wtoast(m){const t=$('#wtoast');t.textContent=m;t.hidden=false;clearTimeout(wtoast.t);wtoast.t=setTimeout(()=>t.hidden=true,2000)}
+
+/* ---------- watch views ---------- */
+const cur=()=>S.stack[S.stack.length-1];
+const topBar=(back=true)=>`<div class="topbar">${back?`<button class="back" data-a="back" aria-label="${w('cancel')}">${IC.back}</button>`:''}<span class="time">${hm(Date.now())}</span></div>`;
+const V={};
+V.face=()=>{const n=new Date(),live=S.live;
+ if(S.asleep)return `<button class="face aod" data-a="wake" aria-label="${w('tapOpen')}"><span class="clock">${n.getHours()}:${p2(n.getMinutes())}</span><span class="moon">${IC.moon.replace('<svg','<svg width="12" height="12"')}${w('sleep')}</span>${S.morning.length?`<span class="comp dim">${MARK}${S.morning.length}</span>`:''}</button>`;
+ return `<div class="face" id="face"><button class="face-in" data-a="go" data-v="menu" aria-label="${w('tapOpen')}">
+  <span class="date">${new Intl.DateTimeFormat(S.lang,{month:'short',day:'numeric',weekday:'short'}).format(n)}</span>
+  <span class="clock">${n.getHours()}:${p2(n.getMinutes())}</span>
+  ${S.sleep?`<span class="moon">${IC.moon.replace('<svg','<svg width="12" height="12"')}${w('sleep')}</span>`:''}
+  <span class="comp ${!S.conn?'bad':live?'live':''}">${MARK}${!S.conn?w('disc'):live?`${nm(live.d)} · ${hm(live.ts)}`:w('noAlert')}</span></button>
+  <button class="dots" data-a="tile" aria-label="${w('swipe')}"><i class="on"></i><i></i></button></div>`};
+V.tile=()=>`<div class="tile" id="tile">
+  <div class="tile-ring ${!S.conn?'bad':S.live?'live':''}" style="${S.live?`--h:var(--${S.live.d})`:''}">${!S.conn?IC.phoneOff:S.live?IC[S.live.d]:IC.check}</div>
+  <b class="tile-t">${!S.conn?w('disc'):S.live?nm(S.live.d):w('noAlert')}</b>
+  <small class="tile-s">${!S.conn?w('discSub'):S.live?lv(S.live.d):w('phoneOk')}</small>
+  <div class="tile-btns"><button data-a="go" data-v="sos" style="--c:var(--fire)" aria-label="${w('sos')}"><span>119</span></button><button data-a="go" data-v="checkin" style="--c:var(--ok)" aria-label="${w('checkin')}">${IC.heart}</button><button data-a="go" data-v="cards" style="--c:var(--brand)" aria-label="${w('cards')}">${IC.cards}</button></div>
+  <button class="dots" data-a="face" aria-label="face"><i></i><i class="on"></i></button></div>`;
+V.menu=()=>{const live=S.live;
+ const status=!S.conn?`<div class="chip bad"><span class="ic">${IC.phoneOff}</span><span class="grow"><b>${w('disc')}</b><small>${w('discSub')}</small></span></div>`
+  :live?`<button class="chip live" style="--h:var(--${live.d})" data-a="go" data-v="after"><span class="ic">${IC[live.d]}</span><span class="grow"><b>${nm(live.d)}</b><small>${lv(live.d)} · ${hm(live.ts)}</small></span></button>`
+  :`<div class="chip status"><span class="ic">${IC.check}</span><span class="grow"><b>${w('noAlert')}</b><small>${w('phoneOk')}</small></span></div>`;
+ return `<div class="v">${topBar(false)}<div class="wtitle">${MARK}SAFE SIGNAL</div>${status}
+  <button class="chip" data-a="sleep"><span class="ic" style="--c:#2B3A66">${IC.moon}</span><span class="grow"><b>${w('sleep')}</b><small>${S.sleep?w('sleepSub'):w('off')}</small></span><span class="tog ${S.sleep?'on':''}"></span></button>
+  <button class="chip" data-a="go" data-v="sos"><span class="ic" style="--c:var(--fire);font-size:10px;font-weight:900">119</span><span class="grow"><b>${w('sos')}</b></span></button>
+  <button class="chip" data-a="go" data-v="checkin"><span class="ic" style="--c:var(--ok)">${IC.heart}</span><span class="grow"><b>${w('checkin')}</b></span></button>
+  <button class="chip" data-a="go" data-v="cards"><span class="ic" style="--c:var(--brand)">${IC.cards}</span><span class="grow"><b>${w('cards')}</b></span></button>
+  <button class="chip" data-a="go" data-v="recent"><span class="ic" style="--c:#4E5968">${IC.bell}</span><span class="grow"><b>${w('recent')}</b>${S.morning.length?`<small>${w('morning')} ${S.morning.length}</small>`:''}</span></button>
+  <button class="chip" data-a="go" data-v="pattern"><span class="ic" style="--c:#4E5968">${IC.vib}</span><span class="grow"><b>${w('pattern')}</b></span></button>
+ </div>`};
+V.after=()=>{const d=(S.live||{}).d||'earthquake';
+ return `<div class="v" style="--h:var(--${d})">${topBar()}
+  <div class="hdr h">${nm(d)} · ${w('todo')}</div>
+  ${steps(d).map((s,i)=>`<div class="step"><span>${i+1}</span>${s}</div>`).join('')}
+  <div class="row2"><button class="pill ok" data-a="check" data-k="safe">${w('safe')}</button><button class="pill help" data-a="check" data-k="help">${w('help')}</button></div>
+  <button class="chip" data-a="go" data-v="sos" style="justify-content:center"><span class="ic" style="--c:var(--fire);font-size:10px;font-weight:900">119</span><b>${w('sos')}</b></button>
+  <button class="chip" data-a="go" data-v="cards" style="justify-content:center"><span class="ic" style="--c:var(--brand)">${IC.cards}</span><b>${w('cards')}</b></button>
+  <button class="chip" data-a="phone" style="justify-content:center"><span class="ic">${IC.phone}</span><b>${w('onPhone')}</b></button>
+ </div>`};
+V.sos=()=>S.conn?`<div class="v">${topBar()}
+  <div class="big119">119</div><div class="hdr">${w('what')}</div>
+  <div class="row2">${['fire','earthquake','flood'].map(d=>`<button class="pill" data-a="sosPick" data-d="${d}" style="background:var(--${d})">${nm(d)}</button>`).join('')}<button class="pill" data-a="sosPick" data-d="other">${w('other')}</button></div>
+ </div>`:`<div class="v center">${topBar()}<span class="warnic">${IC.phoneOff}</span><div class="hdr" style="margin-top:8px">${w('needPhone')}</div><small style="color:var(--w-sub);font-size:12.5px">${w('discSub')}</small></div>`;
+V.sosConfirm=()=>`<div class="v center">${topBar()}
+  <div class="big119">119</div><div class="hdr" style="margin-top:4px">${S.sos==='other'?w('other'):nm(S.sos)}</div>
+  <small style="color:var(--w-sub);font-size:12px">${w('sentSub')}</small>
+  <button class="holdbtn" id="holdBtn" data-hold="1"><svg class="hring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle id="hfg" cx="50" cy="50" r="46" transform="rotate(-90 50 50)"/></svg><span>${w('hold')}</span></button>
+ </div>`;
+V.sent=()=>`<div class="v center"><div class="done"><span class="tick">${IC.check}</span><b>${S.sentMsg}</b><small>${S.sentSub||''}</small></div></div>`;
+V.checkin=()=>`<div class="v center">${topBar()}
+  <div class="hdr">${w('checkin')}</div>
+  <button class="pill ok" data-a="check" data-k="safe" style="width:100%;margin-top:8px;padding:14px">${w('safe')}</button>
+  <button class="pill help" data-a="check" data-k="help" style="width:100%;margin-top:8px;padding:14px">${w('help')}</button>
+ </div>`;
+V.cards=()=>`<div class="v">${topBar()}<div class="hdr">${w('cards')}</div>
+  ${[0,1,10,3].map(i=>`<button class="ccard" data-a="cardShow" data-k="${i}">${card(i)}</button>`).join('')}</div>`;
+V.cardShow=()=>{const i=S.card,sys=card(i),ko=cardKo(i);
+ return `<button class="cardbig" data-a="back"><span class="cb-main" lang="ko">${ko}</span>${S.lang!=='ko'?`<span class="cb-sub" lang="${S.lang}">${sys}</span>`:''}<small>${w('tapClose')}</small></button>`};
+V.recent=()=>`<div class="v">${topBar()}
+  <div class="hdr">${w('recent')}</div>
+  ${S.history.length?S.history.map(h=>`<div class="chip"><span class="ic" style="--c:var(--${h.d})">${IC[h.d]}</span><span class="grow"><b>${nm(h.d)}</b><small>${h.morning?w('morning'):lv(h.d)} · ${hm(h.ts)}</small></span></div>`).join(''):`<small style="color:var(--w-sub);margin-top:20px">${w('noRecent')}</small>`}
+ </div>`;
+V.pattern=()=>`<div class="v">${topBar()}<div class="hdr">${w('pattern')}</div>
+  ${DIS.map(d=>{const p=PATTERN[d],s=p.reduce((a,b)=>a+b,0);return `<button class="prow" data-a="feel" data-d="${d}" style="--h:var(--${d})"><b>${nm(d)}</b><span class="pbars">${p.map((v,i)=>`<i class="${i%2?'':'on'}" style="width:${(v/s*100).toFixed(1)}%"></i>`).join('')}</span></button>`}).join('')}</div>`;
+V.morning=()=>`<div class="v">${topBar()}<span class="sunic">${IC.sun}</span><div class="hdr">${w('goodMorning')}</div><small style="color:var(--w-sub);font-size:12px;text-align:center">${w('morningT')} ${S.morning.length}</small>
+  ${S.morning.map(m=>`<div class="chip"><span class="ic" style="--c:var(--${m.d})">${IC[m.d]}</span><span class="grow"><b>${nm(m.d)}</b><small>${one(m.d)} · ${hm(m.ts)}</small></span></div>`).join('')}
+  <button class="pill" data-a="morningDone" style="width:100%;margin-top:8px;background:#fff;color:#111">${w('confirm')}</button></div>`;
+
+function render(){
+ const sc=$('#screen');
+ if(A){sc.innerHTML=alertView();applyLevel();return}
+ sc.innerHTML=V[cur()]();
+ bindSwipe();
+}
+function go(v){S.stack.push(v);render()}
+function back(){if(S.stack.length>1)S.stack.pop();render()}
+function home(){S.stack=['face'];render()}
+
+/* swipe between face and tile */
+function bindSwipe(){
+ const el=$('#face')||$('#tile');if(!el)return;let x0=null;
+ el.addEventListener('pointerdown',e=>{x0=e.clientX});
+ el.addEventListener('pointerup',e=>{if(x0==null)return;const dx=e.clientX-x0;x0=null;
+  if(dx<-40&&cur()==='face'){S.stack=['tile'];render()}
+  else if(dx>40&&cur()==='tile'){S.stack=['face'];render()}});
+}
+
+/* hold to send 119 */
+function holdBegin(){
+ if(holdT)return;holdStart=Date.now();const C=2*Math.PI*46;
+ holdT=setInterval(()=>{const p=Math.min(1,(Date.now()-holdStart)/1800);const fg=$('#hfg');if(fg)fg.style.strokeDashoffset=C*(1-p);
+  if(p>=1){holdEnd(true)}},40);
+}
+function holdEnd(done){
+ clearInterval(holdT);holdT=null;
+ if(done){sendSos();return}
+ const fg=$('#hfg');if(fg)fg.style.strokeDashoffset=2*Math.PI*46;
+}
+function sendSos(){S.sentMsg=w('sent119');S.sentSub=w('sentSub');buzz(200);S.stack=['face','menu','sent'];render();log('119에 위치가 들어간 신고 문자를 보내는 장면입니다(시연). 길게 눌러야 보내져서 잘못 누르는 일을 막습니다.');setTimeout(()=>{if(cur()==='sent'){S.stack=['face','menu'];render()}},2600)}
+
+/* ---------- alert ---------- */
+function alertView(){
+ const d=A.d,C=2*Math.PI*160;
+ return `<div class="alert" style="--h:var(--${d})"><div class="flash go" id="flash"></div>
+  <svg class="ring" viewBox="0 0 332 332" aria-hidden="true"><circle cx="166" cy="166" r="160" stroke="rgba(255,255,255,.25)"/><circle id="ringFg" cx="166" cy="166" r="160" stroke="#fff" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 166 166)" style="transition:stroke-dashoffset .4s"/></svg>
+  <span class="lv">${lv(d)}</span>${IC[d].replace('<svg','<svg class="hz"')}
+  <span class="nm">${nm(d)}</span><span class="one">${one(d)}</span>
+  <span class="vib" id="vib"></span>
+  <button class="okbtn" data-a="confirm">${w('confirm')}</button>
+ </div>`;
+}
+function applyLevel(){
+ if(!A)return;const l=A.level,C=2*Math.PI*160;
+ const fg=$('#ringFg');if(fg)fg.style.strokeDashoffset=C*(1-l/3);
+ const v=$('#vib');if(v)v.textContent=w('level').replace('{n}',l);
+ const f=$('#flash');if(f)f.style.setProperty('--rate',[1.4,.9,.5][l-1]+'s');
+}
+function pulse(){if(!A)return;const k=[1,1.6,2.4][A.level-1],g=[1,.7,.4][A.level-1];const p=PATTERN[A.d].map((v,i)=>Math.round(i%2?v*g:v*k));buzz(p);shake(p.reduce((a,b)=>a+b,0)*.6)}
+function fire(d){
+ if(A)stopAlert();
+ const ts=Date.now();
+ if(!S.conn){log(`${nm(d)} 재난문자가 휴대폰에 왔지만 워치와 연결이 끊겨 워치는 울리지 않았습니다. 휴대폰 없이 워치가 직접 받는 LTE-M 방식은 검토 중입니다.`);return}
+ if(S.sleep&&!URGENT(d)){S.morning.push({d,ts});S.history.unshift({d,ts,morning:true});log(`수면 모드라 ${DATA.NAMES[d][0]} 안전안내문자는 진동 없이 아침 요약으로 넘겼습니다.`);render();return}
+ const wasAsleep=S.asleep;S.asleep=false;
+ A={d,ts,level:1,timers:[]};S.live={d,ts};S.history.unshift({d,ts});
+ render();pulse();
+ A.timers.push(setInterval(()=>{if(A.level<3){A.level++;applyLevel();log(`진동 ${A.level}단계로 세졌습니다. 확인을 누르면 멈춥니다.`)}},6000));
+ A.timers.push(setInterval(pulse,3200));
+ log(`${DATA.NAMES[d][0]} 알림${wasAsleep?': 꺼져 있던 화면이 켜지고':':'} 워치와 휴대폰이 진동 1단계로 울리는 중입니다.`);
+}
+function stopAlert(){if(!A)return;A.timers.forEach(clearInterval);buzz(0);$('#device').classList.remove('buzz');A=null}
+
+/* ---------- panel ---------- */
+function renderPanel(){
+ $('#tests').innerHTML=DIS.map(d=>`<button data-a="fire" data-d="${d}" style="--h:var(--${d})">${IC[d]}${DATA.NAMES[d][0]}<small>${LV[d]}</small></button>`).join('');
+ $('#sleepSeg').innerHTML=[[true,'켜짐'],[false,'꺼짐']].map(([v,n])=>`<button data-a="sleepSet" data-k="${v}" aria-pressed="${S.sleep===v}">${n}</button>`).join('');
+ $('#connSeg').innerHTML=[[true,'연결됨'],[false,'끊김']].map(([v,n])=>`<button data-a="connSet" data-k="${v}" aria-pressed="${S.conn===v}">${n}</button>`).join('');
+ $('#stateSeg').innerHTML=[['asleep','잠들기 (화면 꺼짐)'],['morning','아침 되기']].map(([v,n])=>`<button data-a="${v}">${n}</button>`).join('');
+ $('#lang').innerHTML=LANGLIST.map(([c,n])=>`<option value="${c}" ${c===S.lang?'selected':''}>${n}</option>`).join('');
+ $('#screen').dir=S.lang==='ar'?'rtl':'ltr';
+}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const d=b.dataset;
+ switch(d.a){
+  case 'go':go(d.v);break;
+  case 'back':if(A)return;back();break;
+  case 'home':if(A)return;S.asleep=false;home();break;
+  case 'tile':S.stack=['tile'];render();break;
+  case 'face':S.stack=['face'];render();break;
+  case 'wake':S.asleep=false;render();break;
+  case 'fire':fire(d.d);break;
+  case 'confirm':stopAlert();S.stack=['face','menu','after'];render();log('확인을 눌러 워치와 휴대폰 진동을 함께 멈췄습니다. 지금 할 일 화면으로 넘어갑니다.');break;
+  case 'sleep':S.sleep=!S.sleep;renderPanel();render();break;
+  case 'sleepSet':S.sleep=d.k==='true';renderPanel();render();break;
+  case 'connSet':S.conn=d.k==='true';renderPanel();if(!A)render();log(S.conn?'워치가 휴대폰과 다시 연결되었습니다.':'워치가 휴대폰과 블루투스 연결이 끊긴 상태입니다. 이때는 재난문자가 워치로 오지 않고, 119 문자도 휴대폰 없이 보낼 수 없습니다.');break;
+  case 'asleep':if(A)break;S.asleep=true;S.sleep=true;S.stack=['face'];renderPanel();render();log('잠든 상태입니다. 화면이 꺼진 시계(AOD)만 보입니다. 이 상태에서 지진이나 화재 알림을 보내 보세요.');break;
+  case 'morning':if(A)break;S.asleep=false;if(S.morning.length){S.stack=['face','morning'];render();log('아침이 되어 자는 동안 온 안전안내문자를 모아서 보여 줍니다.')}else{S.stack=['face'];render();log('자는 동안 온 안전안내문자가 없습니다. 잠들기 후 폭염 알림을 보내 보세요.')}break;
+  case 'morningDone':S.morning=[];S.stack=['face'];render();break;
+  case 'sosPick':S.sos=d.d;go('sosConfirm');break;
+  case 'check':if(!S.conn){S.stack.push('sos');render();break}S.sentMsg=w('sentCenter');S.sentSub=d.k==='safe'?w('safe'):w('help');buzz(120);S.stack=['face','menu','sent'];render();log(`주민센터에 '${d.k==='safe'?'안전해요':'도움이 필요해요'}' 응답을 보내는 장면입니다(시연).`);setTimeout(()=>{if(cur()==='sent'){S.stack=['face','menu'];render()}},2400);break;
+  case 'cardShow':S.card=+d.k;go('cardShow');log('워치 화면을 주변 사람에게 보여 주는 소통카드입니다. 한국어로 크게, 내 언어로 작게 나옵니다.');break;
+  case 'feel':{const p=PATTERN[d.d];buzz(p);shake(p.reduce((a,b)=>a+b,0));log(`${DATA.NAMES[d.d][0]} 진동 패턴을 재생했습니다.`);break}
+  case 'phone':wtoast(w('openedPhone'));log('휴대폰 앱에서 수어 영상, 대피소 지도, 공식 원문을 엽니다.');break;
+ }
+});
+const holdDown=e=>{if(e.target.closest('[data-hold]')){e.preventDefault();holdBegin()}};
+const holdUp=()=>{if(holdT)holdEnd(false)};
+document.addEventListener('pointerdown',holdDown);
+document.addEventListener('pointerup',holdUp);
+document.addEventListener('pointercancel',holdUp);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('[data-hold]')){e.preventDefault();holdBegin()}else if(e.key==='Escape'&&!A)back()});
+document.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key===' ')holdUp()});
+$('#lang').addEventListener('change',e=>{S.lang=e.target.value;store.set('lang',S.lang);renderPanel();render()});
+setInterval(()=>{if(!A&&['face','menu','tile'].includes(cur()))render()},30000);
+renderPanel();render();log('워치가 휴대폰과 블루투스로 연결되어 있습니다. [재난 알림 보내기]에서 알림을 보내 보세요. 시계 화면을 왼쪽으로 밀면 타일이 나옵니다.');
+
+</script>
+</body>
+</html>
