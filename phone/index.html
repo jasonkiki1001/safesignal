@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SAFE SIGNAL 앱 시안</title>
+<title>SAFE SIGNAL</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Sans+Thai:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Arabic:wght@400;700&family=Black+Han+Sans&display=swap">
 <style>
@@ -354,6 +354,32 @@ button.row:active,a.row:active{background:var(--press)}
 
 @media (prefers-reduced-motion: reduce){.scan .ring::after,.lock .flash.go{animation:none}.show-in{transition:none}}
 @media (prefers-reduced-motion: reduce){.flash.go{animation:none;opacity:.2}.track,.track::after{transition:none}main.enter,main.leave{animation:none}}
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* real features */
+.lmap{width:100%;background:#E9E6DF;z-index:0}
+.leaflet-container{font-family:var(--f-body)}
+.map .leaflet-container svg{width:auto;height:auto;display:inline;max-width:none}
+.map .leaflet-attribution-flag{display:inline!important;width:12px!important;height:8px!important}
+.leaflet-control-attribution{font-size:10px}
+.rpin span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;color:#fff;font-weight:700;font-size:11px;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);box-sizing:border-box}
+.rme-in{position:relative;display:block;width:44px;height:44px}
+.rme-in b{position:absolute;left:13px;top:13px;width:18px;height:18px;border-radius:50%;background:var(--me);border:3px solid #fff;box-shadow:0 0 0 8px rgba(49,130,246,.18);box-sizing:border-box}
+.rme-in i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -30deg,rgba(49,130,246,.45) 0 60deg,transparent 60deg)}
+.rban{display:flex;align-items:center;gap:12px;margin:0 12px;padding:14px 16px;border-radius:18px;background:#FFF1E8}
+.rban b{font-size:15px}
+.rnav{margin:0 12px;border-radius:22px;background:var(--ink);color:#fff;padding:16px 18px;display:flex;align-items:center;gap:14px}
+.rnav.arrived{background:var(--ok)}
+.rnav-ar{flex:none;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;transition:transform .3s}
+.rnav-ar svg{width:34px;height:34px;color:var(--brand)}
+.rnav.arrived .rnav-ar svg{color:#fff}
+.rnav b{display:block;font-size:22px;font-weight:900;line-height:1.25}
+.rnav small{display:block;font-size:14px;opacity:.8;margin-top:2px}
+.rfield{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.rfield input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:0;border-radius:12px;padding:12px 14px;width:100%}
+.status .grow small{overflow-wrap:anywhere}
+@media (prefers-reduced-motion: reduce){.rnav-ar{transition:none}}
 </style>
 </head>
 <body>
@@ -918,6 +944,576 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#show').hidd
 
 applyLangAttrs();moOn();render();loadKeys().then(()=>render());txNode($('#phone'));
 if(!store.get('onboarded',false)){S.ob={step:0,comm:['sign']};$('#ob').hidden=false;renderOb()}
+
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ===================================================================
+   SAFE SIGNAL 웹 시안 · 실제 기능
+   - 휴대폰 GPS로 현재 위치·주소 (OpenStreetMap Nominatim)
+   - 내 주변 대피 장소 (OpenStreetMap Overpass)
+   - 실제 지도 (Leaflet + OSM 타일), 도보 길 안내 (OSRM 도보 경로)
+   - 119·주민센터 문자 앱 열기 (실제 번호·위치 포함), 내 정보 편집
+   - 알림 중 화면 꺼짐 방지 (Wake Lock)
+   워치 연결은 설치형 앱에서만 된다.
+   =================================================================== */
+
+/* 새 문구 번역 (en, zh-Hans, ja, vi, th, ru, ar, ne) */
+(()=>{const X2={
+"위치 확인 중":["Finding location","正在定位","位置を確認中","Đang xác định vị trí","กำลังหาตำแหน่ง","Определяем место","جارٍ تحديد الموقع","स्थान खोज्दै"],
+"위치 꺼짐":["Location off","定位已关闭","位置情報オフ","Vị trí đang tắt","ปิดตำแหน่ง","Геолокация выкл.","الموقع متوقف","स्थान बन्द"],
+"위치 켜기":["Turn on location","开启定位","位置情報をオン","Bật vị trí","เปิดตำแหน่ง","Включить геолокацию","تشغيل الموقع","स्थान खोल्नुहोस्"],
+"현재 위치":["Current location","当前位置","現在地","Vị trí hiện tại","ตำแหน่งปัจจุบัน","Текущее место","الموقع الحالي","हालको स्थान"],
+"위치 사용 불가":["Location unavailable","无法使用定位","位置情報を使えません","Không dùng được vị trí","ใช้ตำแหน่งไม่ได้","Геолокация недоступна","الموقع غير متاح","स्थान उपलब्ध छैन"],
+"위치를 허용하면 지금 있는 지역이 보여요":["Allow location to see the area you are in","允许定位后会显示您所在的地区","位置情報を許可すると今いる地域が表示されます","Cho phép vị trí để xem khu vực bạn đang ở","อนุญาตตำแหน่งเพื่อดูพื้นที่ที่คุณอยู่","Разрешите геолокацию, чтобы видеть ваш район","اسمح بالموقع لترى منطقتك الحالية","तपाईं रहेको क्षेत्र हेर्न स्थान अनुमति दिनुहोस्"],
+"위치가 꺼져 있어요 · 눌러서 켜기":["Location is off · Tap to turn on","定位已关闭 · 点按开启","位置情報がオフです・タップしてオン","Vị trí đang tắt · Chạm để bật","ปิดตำแหน่งอยู่ · แตะเพื่อเปิด","Геолокация выключена · Нажмите, чтобы включить","الموقع متوقف · اضغط للتشغيل","स्थान बन्द छ · खोल्न थिच्नुहोस्"],
+"예시 위치(탕정면) 기준이에요":["Based on a sample location (Tangjeong)","以示例位置（汤井面）为准","例の位置（湯井面）を基準にしています","Dựa trên vị trí mẫu (Tangjeong)","อิงตำแหน่งตัวอย่าง (ทังจอง)","По примерному месту (Танджон)","بناءً على موقع تجريبي (تانغجونغ)","नमुना स्थान (ताङजोङ) अनुसार"],
+"위치를 허용하면 내 주변 대피 장소를 찾아요":["Allow location to find evacuation sites near you","允许定位后会查找您附近的避难场所","位置情報を許可すると近くの避難場所を探します","Cho phép vị trí để tìm nơi sơ tán gần bạn","อนุญาตตำแหน่งเพื่อค้นหาจุดอพยพใกล้คุณ","Разрешите геолокацию, чтобы найти места эвакуации рядом","اسمح بالموقع للعثور على أماكن الإخلاء القريبة","नजिकका सुरक्षित स्थान खोज्न स्थान अनुमति दिनुहोस्"],
+"내 주변 대피 장소를 찾는 중…":["Finding evacuation sites near you…","正在查找附近的避难场所…","近くの避難場所を探しています…","Đang tìm nơi sơ tán gần bạn…","กำลังค้นหาจุดอพยพใกล้คุณ…","Ищем места эвакуации рядом…","جارٍ البحث عن أماكن الإخلاء القريبة…","नजिकका सुरक्षित स्थान खोज्दै…"],
+"주변 장소를 불러오지 못했어요":["Couldn’t load nearby places","无法加载附近地点","周辺の場所を読み込めませんでした","Không tải được địa điểm gần đây","โหลดสถานที่ใกล้เคียงไม่ได้","Не удалось загрузить места рядом","تعذر تحميل الأماكن القريبة","नजिकका ठाउँ लोड भएनन्"],
+"잠시 뒤 다시 해 보세요 · 지금은 예시를 보여 줘요":["Try again shortly · Showing samples for now","请稍后重试 · 目前显示示例","しばらくしてもう一度・今は例を表示しています","Thử lại sau · Hiện đang hiển thị mẫu","ลองใหม่อีกครั้ง · ตอนนี้แสดงตัวอย่าง","Повторите позже · Пока показан пример","حاول بعد قليل · نعرض أمثلة الآن","केही बेरमा फेरि प्रयास गर्नुहोस् · अहिले नमुना देखाइँदैछ"],
+"인터넷이 끊겨 예시를 보여 줘요":["No internet · Showing samples","网络已断开 · 显示示例","インターネットが切れたため例を表示しています","Mất mạng · Đang hiển thị mẫu","ไม่มีอินเทอร์เน็ต · แสดงตัวอย่าง","Нет интернета · Показан пример","لا يوجد إنترنت · نعرض أمثلة","इन्टरनेट छैन · नमुना देखाइँदैछ"],
+"다시 찾기":["Search again","重新查找","もう一度探す","Tìm lại","ค้นหาอีกครั้ง","Искать снова","البحث مجددًا","फेरि खोज्नुहोस्"],
+"이 재난에 맞는 장소를 주변에서 못 찾았어요":["No nearby place fits this disaster","附近没有适合此灾害的地点","この災害に合う場所が近くにありません","Không có nơi phù hợp gần đây","ไม่พบสถานที่ที่เหมาะกับภัยนี้ใกล้ๆ","Рядом нет подходящего места","لا يوجد مكان قريب مناسب لهذه الكارثة","यो विपद्का लागि नजिकै उपयुक्त ठाउँ भेटिएन"],
+"가까운 장소를 모두 보여 줘요":["Showing all nearby places","显示所有附近地点","近くの場所をすべて表示します","Hiển thị mọi địa điểm gần đây","แสดงสถานที่ใกล้เคียงทั้งหมด","Показаны все места рядом","نعرض كل الأماكن القريبة","नजिकका सबै ठाउँ देखाइँदैछ"],
+"OpenStreetMap에 등록된 주변 학교·공원·주민센터·지하시설이에요. 공식 지정 대피소인지는 국민재난안전포털(safekorea.go.kr)에서 확인하세요.":["Nearby schools, parks, community centers and underground facilities from OpenStreetMap. Check safekorea.go.kr to see if they are official shelters.","这些是 OpenStreetMap 上登记的附近学校、公园、社区中心和地下设施。是否为官方指定避难所请在 safekorea.go.kr 确认。","OpenStreetMapに登録された近くの学校・公園・住民センター・地下施設です。公式の避難所かどうかは safekorea.go.kr で確認してください。","Trường học, công viên, trung tâm cộng đồng và công trình ngầm gần đây từ OpenStreetMap. Kiểm tra tại safekorea.go.kr xem có phải nơi trú ẩn chính thức không.","โรงเรียน สวน ศูนย์ชุมชน และสิ่งก่อสร้างใต้ดินใกล้เคียงจาก OpenStreetMap ตรวจสอบที่ safekorea.go.kr ว่าเป็นที่หลบภัยทางการหรือไม่","Школы, парки, центры и подземные объекты рядом из OpenStreetMap. Проверьте на safekorea.go.kr, официальные ли это убежища.","مدارس وحدائق ومراكز مجتمعية ومرافق تحت الأرض قريبة من OpenStreetMap. تحقق من safekorea.go.kr إن كانت ملاجئ رسمية.","OpenStreetMap का नजिकका विद्यालय, पार्क, सामुदायिक केन्द्र र भूमिगत संरचना। आधिकारिक आश्रय हो कि होइन safekorea.go.kr मा जाँच्नुहोस्।"],
+"내 주변 · OpenStreetMap":["Near you · OpenStreetMap","您附近 · OpenStreetMap","周辺 · OpenStreetMap","Gần bạn · OpenStreetMap","ใกล้คุณ · OpenStreetMap","Рядом · OpenStreetMap","بالقرب منك · OpenStreetMap","तपाईंको नजिक · OpenStreetMap"],
+"예시 위치 · OpenStreetMap":["Sample location · OpenStreetMap","示例位置 · OpenStreetMap","例の位置 · OpenStreetMap","Vị trí mẫu · OpenStreetMap","ตำแหน่งตัวอย่าง · OpenStreetMap","Пример · OpenStreetMap","موقع تجريبي · OpenStreetMap","नमुना स्थान · OpenStreetMap"],
+"온라인 지도":["Online map","在线地图","オンライン地図","Bản đồ trực tuyến","แผนที่ออนไลน์","Онлайн-карта","خريطة على الإنترنت","अनलाइन नक्सा"],
+"위치 넣기":["Add location","加入位置","位置を入れる","Thêm vị trí","ใส่ตำแหน่ง","Добавить место","إضافة الموقع","स्थान थप्नुहोस्"],
+"문자 번호가 아직 없어요":["No text number yet","还没有短信号码","SMS番号がまだありません","Chưa có số nhắn tin","ยังไม่มีเบอร์ข้อความ","Номер для SMS не указан","لا يوجد رقم رسائل بعد","अझै SMS नम्बर छैन"],
+"등록됨":["Saved","已登记","登録済み","Đã đăng ký","ลงทะเบียนแล้ว","Указан","مسجّل","दर्ता भयो"],
+"등록하기":["Add","登记","登録する","Đăng ký","ลงทะเบียน","Указать","تسجيل","दर्ता गर्नुहोस्"],
+"현재 위치가 문자에 함께 들어가요. 누르면 휴대폰 문자 앱이 열려요.":["Your current location is included. Tapping opens your messages app.","短信会附上当前位置。点按后会打开短信应用。","現在地もメッセージに入ります。押すとメッセージアプリが開きます。","Vị trí hiện tại sẽ có trong tin nhắn. Chạm để mở ứng dụng tin nhắn.","ข้อความจะมีตำแหน่งปัจจุบัน แตะเพื่อเปิดแอปข้อความ","Ваше место будет в сообщении. Нажатие откроет приложение SMS.","سيُضاف موقعك الحالي. الضغط يفتح تطبيق الرسائل.","हालको स्थान सन्देशमा जान्छ। थिच्दा सन्देश एप खुल्छ।"],
+"위치를 확인하면 문자에 함께 넣어요. 누르면 휴대폰 문자 앱이 열려요.":["Your location is added once found. Tapping opens your messages app.","确认位置后会附在短信中。点按后会打开短信应用。","位置を確認できたらメッセージに入れます。押すとメッセージアプリが開きます。","Vị trí sẽ được thêm khi xác định xong. Chạm để mở ứng dụng tin nhắn.","เมื่อพบตำแหน่งจะใส่ในข้อความ แตะเพื่อเปิดแอปข้อความ","Место добавится, когда будет найдено. Нажатие откроет приложение SMS.","سيُضاف موقعك عند تحديده. الضغط يفتح تطبيق الرسائل.","स्थान भेटिएपछि सन्देशमा थपिन्छ। थिच्दा सन्देश एप खुल्छ।"],
+"위치 제공을 꺼 두어 위치는 넣지 않아요. 누르면 휴대폰 문자 앱이 열려요.":["Location sharing is off, so no location is added. Tapping opens your messages app.","位置提供已关闭，不会附上位置。点按后会打开短信应用。","位置の提供がオフなので位置は入れません。押すとメッセージアプリが開きます。","Đã tắt chia sẻ vị trí nên không thêm vị trí. Chạm để mở ứng dụng tin nhắn.","ปิดการแชร์ตำแหน่งไว้ จึงไม่ใส่ตำแหน่ง แตะเพื่อเปิดแอปข้อความ","Передача места выключена. Нажатие откроет приложение SMS.","مشاركة الموقع متوقفة فلن يُضاف. الضغط يفتح تطبيق الرسائل.","स्थान साझा बन्द छ, त्यसैले स्थान जाँदैन। थिच्दा सन्देश एप खुल्छ।"],
+"보낸 기록":["Sent","发送记录","送信履歴","Đã gửi","ประวัติที่ส่ง","Отправленные","المرسلة","पठाइएका"],
+"아직 보낸 문자가 없어요":["No texts sent yet","还没有发送过短信","まだ送ったメッセージはありません","Chưa gửi tin nhắn nào","ยังไม่ได้ส่งข้อความ","Сообщений пока нет","لم تُرسل رسائل بعد","अझै सन्देश पठाइएको छैन"],
+"답장은 휴대폰 문자 앱으로 와요. 문자는 인터넷이 끊겨도 기지국만 살아 있으면 가요.":["Replies arrive in your messages app. Texts still go through without internet if the cell network works.","回复会发到短信应用。只要基站正常，没有网络也能发短信。","返信はメッセージアプリに届きます。基地局が生きていればネットがなくても送れます。","Trả lời sẽ đến ứng dụng tin nhắn. Không có internet vẫn gửi được nếu còn sóng di động.","คำตอบจะมาในแอปข้อความ ไม่มีอินเทอร์เน็ตก็ส่งได้ถ้ามีสัญญาณมือถือ","Ответы придут в приложение SMS. SMS уходят и без интернета, если есть сотовая связь.","تصل الردود إلى تطبيق الرسائل. تُرسل الرسائل دون إنترنت ما دامت شبكة الهاتف تعمل.","जवाफ सन्देश एपमा आउँछ। मोबाइल नेटवर्क भए इन्टरनेट बिना पनि SMS जान्छ।"],
+"문자 앱으로 보냄":["Opened in messages app","已通过短信应用发送","メッセージアプリで送信","Đã mở trong ứng dụng tin nhắn","ส่งผ่านแอปข้อความ","Через приложение SMS","عبر تطبيق الرسائل","सन्देश एपबाट"],
+"안전합니다":["I am safe","我很安全","安全です","Tôi an toàn","ฉันปลอดภัย","Я в безопасности","أنا بأمان","म सुरक्षित छु"],
+"도움이 필요합니다":["I need help","我需要帮助","助けが必要です","Tôi cần giúp đỡ","ฉันต้องการความช่วยเหลือ","Мне нужна помощь","أحتاج إلى مساعدة","मलाई सहयोग चाहिन्छ"],
+"워치 연결":["Watch connection","手表连接","ウォッチ接続","Kết nối đồng hồ","การเชื่อมต่อนาฬิกา","Подключение часов","اتصال الساعة","घडी जडान"],
+"갤럭시워치 연결은 설치형 SAFE SIGNAL 앱에서 블루투스로 해요. 웹 시안에서는 워치를 연결할 수 없어서 휴대폰 진동과 화면으로만 알려요.":["The Galaxy Watch connects over Bluetooth in the installed SAFE SIGNAL app. This web version cannot connect a watch, so it alerts with phone vibration and the screen only.","Galaxy Watch 需在安装版 SAFE SIGNAL 应用中通过蓝牙连接。网页版无法连接手表，只用手机振动和屏幕提醒。","Galaxy Watch はインストール版 SAFE SIGNAL アプリで Bluetooth 接続します。Web版ではウォッチを接続できないため、スマホの振動と画面だけで知らせます。","Galaxy Watch kết nối qua Bluetooth trong ứng dụng SAFE SIGNAL cài đặt. Bản web không kết nối được đồng hồ nên chỉ báo bằng rung và màn hình điện thoại.","Galaxy Watch เชื่อมต่อผ่านบลูทูธในแอป SAFE SIGNAL ที่ติดตั้ง เวอร์ชันเว็บเชื่อมนาฬิกาไม่ได้ จึงแจ้งด้วยการสั่นและหน้าจอโทรศัพท์เท่านั้น","Galaxy Watch подключается по Bluetooth в установленном приложении SAFE SIGNAL. Веб-версия не может подключить часы и оповещает только вибрацией и экраном телефона.","تتصل Galaxy Watch عبر البلوتوث في تطبيق SAFE SIGNAL المثبّت. لا يمكن لنسخة الويب توصيل الساعة، لذا تنبّه باهتزاز الهاتف والشاشة فقط.","Galaxy Watch स्थापना गरिएको SAFE SIGNAL एपमा ब्लुटुथबाट जोडिन्छ। वेब संस्करणले घडी जोड्न सक्दैन, त्यसैले फोनको कम्पन र स्क्रिनबाट मात्र सूचना दिन्छ।"],
+"앱에서 연결":["Connect in app","在应用中连接","アプリで接続","Kết nối trong ứng dụng","เชื่อมต่อในแอป","В приложении","الاتصال في التطبيق","एपमा जोड्नुहोस्"],
+"설치형 앱에서 연결":["Connect in the installed app","在安装版应用中连接","インストール版アプリで接続","Kết nối trong ứng dụng cài đặt","เชื่อมต่อในแอปที่ติดตั้ง","В установленном приложении","الاتصال في التطبيق المثبّت","स्थापित एपमा जोड्नुहोस्"],
+"내 정보":["My info","我的信息","自分の情報","Thông tin của tôi","ข้อมูลของฉัน","Мои данные","معلوماتي","मेरो जानकारी"],
+"나":["Me","我","自分","Tôi","ฉัน","Я","أنا","म"],
+"사는 곳":["Home address","住址","住所","Nơi ở","ที่อยู่","Адрес","مكان السكن","बसोबास ठेगाना"],
+"현재 위치로 채우기":["Fill with current location","用当前位置填写","現在地で入力","Điền bằng vị trí hiện tại","กรอกด้วยตำแหน่งปัจจุบัน","Заполнить текущим местом","املأ بالموقع الحالي","हालको स्थानले भर्नुहोस्"],
+"전화번호":["Phone number","电话号码","電話番号","Số điện thoại","เบอร์โทร","Номер телефона","رقم الهاتف","फोन नम्बर"],
+"문자 받을 번호":["Number for texts","接收短信的号码","SMSを受け取る番号","Số nhận tin nhắn","เบอร์รับข้อความ","Номер для SMS","رقم استقبال الرسائل","SMS पाउने नम्बर"],
+"'안전해요·도움이 필요해요'를 누르면 이 번호로 문자 앱이 열려요.":["Tapping “I’m safe” or “I need help” opens your messages app to this number.","点按“我很安全·需要帮助”时，会打开发往此号码的短信应用。","「安全です・助けが必要です」を押すと、この番号宛てにメッセージアプリが開きます。","Chạm “Tôi an toàn · Cần giúp đỡ” sẽ mở tin nhắn tới số này.","แตะ “ปลอดภัย · ต้องการความช่วยเหลือ” จะเปิดแอปข้อความถึงเบอร์นี้","Кнопки «Я в безопасности · Нужна помощь» откроют SMS на этот номер.","الضغط على «أنا بأمان · أحتاج مساعدة» يفتح الرسائل إلى هذا الرقم.","“सुरक्षित छु · सहयोग चाहिन्छ” थिच्दा यो नम्बरमा सन्देश एप खुल्छ।"],
+"내 정보는 이 브라우저에만 저장돼요. 어디로도 보내지 않아요.":["Your info is saved only in this browser. It is not sent anywhere.","您的信息只保存在此浏览器中，不会发送到任何地方。","情報はこのブラウザにだけ保存され、どこにも送られません。","Thông tin chỉ lưu trong trình duyệt này, không gửi đi đâu.","ข้อมูลถูกเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ส่งไปที่ใด","Данные хранятся только в этом браузере и никуда не отправляются.","تُحفظ معلوماتك في هذا المتصفح فقط ولا تُرسل إلى أي مكان.","तपाईंको जानकारी यही ब्राउजरमा मात्र राखिन्छ, कतै पठाइँदैन।"],
+"저장하기":["Save","保存","保存する","Lưu","บันทึก","Сохранить","حفظ","सुरक्षित गर्नुहोस्"],
+"소통카드로 크게 보여 주기":["Show large as a card","用沟通卡放大显示","コミュニケーションカードで大きく表示","Hiện lớn bằng thẻ giao tiếp","แสดงขนาดใหญ่เป็นบัตรสื่อสาร","Показать крупно на карточке","عرض كبير كبطاقة تواصل","सञ्चार कार्डमा ठूलो देखाउनुहोस्"],
+"내 정보 등록하기":["Add my info","登记我的信息","自分の情報を登録","Thêm thông tin của tôi","เพิ่มข้อมูลของฉัน","Добавить мои данные","أضف معلوماتي","मेरो जानकारी थप्नुहोस्"],
+"이름·주소·비상연락처·주민센터 번호":["Name · address · emergency contact · center number","姓名·地址·紧急联系人·社区中心号码","名前・住所・緊急連絡先・住民センター番号","Tên · địa chỉ · liên hệ khẩn cấp · số trung tâm","ชื่อ · ที่อยู่ · ผู้ติดต่อฉุกเฉิน · เบอร์ศูนย์","Имя · адрес · экстренный контакт · номер центра","الاسم · العنوان · جهة الطوارئ · رقم المركز","नाम · ठेगाना · आपतकालीन सम्पर्क · केन्द्र नम्बर"],
+"지금 위치":["Location now","现在位置","現在地","Vị trí bây giờ","ตำแหน่งตอนนี้","Сейчас здесь","الموقع الآن","अहिलेको स्थान"],
+"(등록 안 함)":["(not set)","（未登记）","（未登録）","(chưa có)","(ยังไม่ระบุ)","(не указано)","(غير محدد)","(दर्ता छैन)"],
+"설정 > 내 정보에서 고칠 수 있어요.":["You can edit this in Settings > My info.","可在 设置 > 我的信息 中修改。","設定 > 自分の情報 で変更できます。","Có thể sửa trong Cài đặt > Thông tin của tôi.","แก้ไขได้ที่ ตั้งค่า > ข้อมูลของฉัน","Изменить: Настройки > Мои данные.","يمكنك التعديل من الإعدادات > معلوماتي.","सेटिङ > मेरो जानकारीमा परिवर्तन गर्न सकिन्छ।"],
+"설정 > 내 정보에서 이름과 비상연락처를 등록하세요.":["Add your name and emergency contact in Settings > My info.","请在 设置 > 我的信息 中登记姓名和紧急联系人。","設定 > 自分の情報 で名前と緊急連絡先を登録してください。","Thêm tên và liên hệ khẩn cấp trong Cài đặt > Thông tin của tôi.","เพิ่มชื่อและผู้ติดต่อฉุกเฉินที่ ตั้งค่า > ข้อมูลของฉัน","Укажите имя и экстренный контакт в Настройки > Мои данные.","أضف اسمك وجهة الطوارئ من الإعدادات > معلوماتي.","सेटिङ > मेरो जानकारीमा नाम र आपतकालीन सम्पर्क थप्नुहोस्।"],
+"위치를 켜 주세요":["Turn on location","请开启定位","位置情報をオンにしてください","Hãy bật vị trí","โปรดเปิดตำแหน่ง","Включите геолокацию","شغّل الموقع","स्थान खोल्नुहोस्"],
+"재난이 났을 때 내 주변 대피소를 찾고, 119·주민센터 문자에 지금 위치를 넣어요.":["In a disaster, we find shelters near you and add your location to texts to 119 and the center.","发生灾害时会查找附近避难所，并在发给119和社区中心的短信中附上当前位置。","災害時に近くの避難所を探し、119や住民センターへのメッセージに現在地を入れます。","Khi có thiên tai, ứng dụng tìm nơi trú ẩn gần bạn và thêm vị trí vào tin nhắn gửi 119 và trung tâm.","เมื่อเกิดภัย จะค้นหาที่หลบภัยใกล้คุณและใส่ตำแหน่งในข้อความถึง 119 และศูนย์","При бедствии найдём убежища рядом и добавим ваше место в SMS для 119 и центра.","عند الكارثة نبحث عن ملاجئ قريبة ونضيف موقعك إلى رسائل 119 والمركز.","विपद्मा नजिकका आश्रय खोज्छ र 119 तथा केन्द्रलाई पठाउने सन्देशमा तपाईंको स्थान राख्छ।"],
+"위치 권한이 꺼져 있어요":["Location permission is off","定位权限已关闭","位置情報の許可がオフです","Quyền vị trí đang tắt","สิทธิ์ตำแหน่งปิดอยู่","Доступ к геолокации выключен","إذن الموقع متوقف","स्थान अनुमति बन्द छ"],
+"아직 위치를 쓰지 않아요":["Location not used yet","尚未使用定位","まだ位置情報を使っていません","Chưa dùng vị trí","ยังไม่ได้ใช้ตำแหน่ง","Геолокация пока не используется","لم يُستخدم الموقع بعد","अझै स्थान प्रयोग भएको छैन"],
+"워치 연결은 설치형 앱에서 할 수 있어요":["Connect a watch in the installed app","可在安装版应用中连接手表","ウォッチ接続はインストール版アプリでできます","Kết nối đồng hồ trong ứng dụng cài đặt","เชื่อมนาฬิกาได้ในแอปที่ติดตั้ง","Часы подключаются в установленном приложении","يمكن توصيل الساعة في التطبيق المثبّت","घडी स्थापित एपमा जोड्न सकिन्छ"],
+"위치 허용하기":["Allow location","允许定位","位置情報を許可","Cho phép vị trí","อนุญาตตำแหน่ง","Разрешить геолокацию","السماح بالموقع","स्थान अनुमति दिनुहोस्"],
+"위치를 확인했어요":["Location found","已确认位置","位置を確認しました","Đã xác định vị trí","พบตำแหน่งแล้ว","Место определено","تم تحديد الموقع","स्थान भेटियो"],
+"동의하면 등록한 주민센터가 회원님의 안전 확인 응답과 위치를 받아요. 동의하지 않아도 알림은 그대로 받아요.":["If you agree, the community center you add receives your safety replies and location. You still get alerts if you say no.","同意后，您登记的社区中心会收到您的安全确认回复和位置。不同意也照常接收提醒。","同意すると、登録した住民センターが安全確認の返信と位置を受け取ります。同意しなくても通知は届きます。","Nếu đồng ý, trung tâm bạn đăng ký sẽ nhận phản hồi an toàn và vị trí của bạn. Không đồng ý vẫn nhận cảnh báo.","หากยินยอม ศูนย์ที่คุณลงทะเบียนจะได้รับคำตอบความปลอดภัยและตำแหน่งของคุณ ไม่ยินยอมก็ยังได้รับการแจ้งเตือน","Если согласитесь, указанный вами центр получит ваши ответы о безопасности и место. Оповещения придут в любом случае.","إذا وافقت، يتلقى المركز الذي سجّلته ردود السلامة وموقعك. ستصلك التنبيهات حتى لو رفضت.","सहमति दिए, तपाईंले दर्ता गरेको केन्द्रले सुरक्षा जवाफ र स्थान पाउँछ। असहमत भए पनि सूचना आइरहन्छ।"],
+"경로를 찾는 중…":["Finding route…","正在查找路线…","経路を探しています…","Đang tìm đường…","กำลังหาเส้นทาง…","Ищем маршрут…","جارٍ البحث عن المسار…","बाटो खोज्दै…"],
+"도착":["Arrived","到达","到着","Đã đến","ถึงแล้ว","На месте","وصلت","पुगियो"],
+"경로 다시 찾기":["Find route again","重新查找路线","経路を再検索","Tìm đường lại","หาเส้นทางใหม่","Найти маршрут заново","إعادة البحث عن المسار","बाटो फेरि खोज्नुहोस्"],
+"예시 위치":["Sample location","示例位置","例の位置","Vị trí mẫu","ตำแหน่งตัวอย่าง","Пример места","موقع تجريبي","नमुना स्थान"],
+"휴대폰 GPS로 따라가요. 갈림길 25m 전에 진동으로 알려요 (왼쪽 2번 · 오른쪽 3번 · 경로 이탈 1번 길게 · 도착 2번 길게). 도보 경로 © OpenStreetMap · OSRM":["Follows your phone GPS. Vibrates 25 m before each turn (left: 2 short · right: 3 short · off route: 1 long · arrival: 2 long). Walking route © OpenStreetMap · OSRM","跟随手机GPS。在路口前25米振动提示（左转2次·右转3次·偏离路线1次长振·到达2次长振）。步行路线 © OpenStreetMap · OSRM","スマホのGPSで案内します。曲がる25m手前で振動します（左2回・右3回・経路から外れたら長く1回・到着で長く2回）。徒歩経路 © OpenStreetMap · OSRM","Theo GPS điện thoại. Rung 25 m trước mỗi ngã rẽ (trái 2 lần · phải 3 lần · lệch đường 1 lần dài · đến nơi 2 lần dài). Đường đi bộ © OpenStreetMap · OSRM","นำทางด้วย GPS โทรศัพท์ สั่นก่อนเลี้ยว 25 ม. (ซ้าย 2 ครั้ง · ขวา 3 ครั้ง · ออกนอกเส้นทาง 1 ครั้งยาว · ถึงที่หมาย 2 ครั้งยาว) เส้นทางเดิน © OpenStreetMap · OSRM","Ведёт по GPS телефона. Вибрация за 25 м до поворота (налево 2 · направо 3 · сход с маршрута 1 длинная · прибытие 2 длинные). Пешеходный маршрут © OpenStreetMap · OSRM","يتبع GPS هاتفك. يهتز قبل كل منعطف بـ25 م (يسار مرتان · يمين 3 مرات · خروج عن المسار مرة طويلة · الوصول مرتان طويلتان). مسار المشي © OpenStreetMap · OSRM","फोनको GPS अनुसार चल्छ। मोड्नुभन्दा 25 मि. अगाडि कम्पन हुन्छ (बायाँ 2 · दायाँ 3 · बाटो छुटे 1 लामो · पुगेपछि 2 लामो)। हिँड्ने बाटो © OpenStreetMap · OSRM"],
+"위치를 허용하지 않아 예시 위치에서 출발해요. 걷기 시연으로 안내 과정을 볼 수 있어요. 도보 경로 © OpenStreetMap · OSRM":["Location is not allowed, so it starts from a sample location. Use the walking demo to see the guidance. Walking route © OpenStreetMap · OSRM","未允许定位，因此从示例位置出发。可用步行演示查看导航过程。步行路线 © OpenStreetMap · OSRM","位置情報が許可されていないため、例の位置から出発します。歩行デモで案内の流れを見られます。徒歩経路 © OpenStreetMap · OSRM","Chưa cho phép vị trí nên xuất phát từ vị trí mẫu. Dùng mô phỏng đi bộ để xem chỉ đường. Đường đi bộ © OpenStreetMap · OSRM","ไม่ได้อนุญาตตำแหน่ง จึงเริ่มจากตำแหน่งตัวอย่าง ใช้การสาธิตการเดินเพื่อดูการนำทาง เส้นทางเดิน © OpenStreetMap · OSRM","Геолокация не разрешена, старт с примерного места. Посмотрите навигацию в демо ходьбы. Пешеходный маршрут © OpenStreetMap · OSRM","الموقع غير مسموح، لذا نبدأ من موقع تجريبي. استخدم عرض المشي لرؤية الإرشاد. مسار المشي © OpenStreetMap · OSRM","स्थान अनुमति नभएकाले नमुना स्थानबाट सुरु हुन्छ। निर्देशन हेर्न हिँडाइ प्रदर्शन प्रयोग गर्नुहोस्। हिँड्ने बाटो © OpenStreetMap · OSRM"],
+"길 정보를 못 받아 직선 방향으로 안내해요":["Couldn’t get road data, so guiding in a straight line","未能获取道路信息，按直线方向导航","道路情報を取得できず、直線方向で案内します","Không lấy được dữ liệu đường nên chỉ hướng đường thẳng","ไม่ได้รับข้อมูลถนน จึงนำทางเป็นเส้นตรง","Нет данных о дорогах, ведём по прямой","تعذر جلب بيانات الطرق، نرشدك باتجاه مستقيم","सडक जानकारी आएन, सिधा दिशामा निर्देशन दिइँदैछ"],
+"브라우저에서 위치 권한을 허용해 주세요":["Please allow location in your browser","请在浏览器中允许定位权限","ブラウザで位置情報を許可してください","Hãy cho phép vị trí trong trình duyệt","โปรดอนุญาตตำแหน่งในเบราว์เซอร์","Разрешите геолокацию в браузере","اسمح بالموقع في المتصفح","ब्राउजरमा स्थान अनुमति दिनुहोस्"],
+"위치를 확인하지 못했어요. 밖이나 창가에서 다시 해 보세요":["Couldn’t find your location. Try again outdoors or near a window","无法确认位置。请到室外或窗边再试","位置を確認できませんでした。屋外か窓際でもう一度試してください","Không xác định được vị trí. Thử lại ngoài trời hoặc gần cửa sổ","หาตำแหน่งไม่ได้ ลองใหม่กลางแจ้งหรือใกล้หน้าต่าง","Не удалось определить место. Попробуйте на улице или у окна","تعذر تحديد موقعك. حاول في الخارج أو قرب نافذة","स्थान भेटिएन। बाहिर वा झ्यालनजिक फेरि प्रयास गर्नुहोस्"],
+"https 주소에서만 위치를 쓸 수 있어요":["Location works only on https pages","仅在 https 地址中可使用定位","位置情報は https のページでのみ使えます","Vị trí chỉ dùng được trên trang https","ใช้ตำแหน่งได้เฉพาะหน้า https","Геолокация работает только на https","يعمل الموقع على صفحات https فقط","स्थान https पृष्ठमा मात्र चल्छ"],
+"이 브라우저는 위치를 지원하지 않아요":["This browser does not support location","此浏览器不支持定位","このブラウザは位置情報に対応していません","Trình duyệt này không hỗ trợ vị trí","เบราว์เซอร์นี้ไม่รองรับตำแหน่ง","Браузер не поддерживает геолокацию","هذا المتصفح لا يدعم الموقع","यो ब्राउजरले स्थान समर्थन गर्दैन"],
+"내 정보에서 주민센터 문자 번호를 먼저 등록해 주세요":["First add the center’s text number in My info","请先在我的信息中登记社区中心短信号码","先に自分の情報で住民センターのSMS番号を登録してください","Hãy thêm số nhắn tin của trung tâm trong Thông tin của tôi","โปรดเพิ่มเบอร์ข้อความของศูนย์ในข้อมูลของฉันก่อน","Сначала укажите номер центра в «Мои данные»","أضف أولًا رقم رسائل المركز في معلوماتي","पहिले मेरो जानकारीमा केन्द्रको SMS नम्बर थप्नुहोस्"],
+"경로를 벗어나 다시 찾았어요":["Off route · Found a new route","已偏离路线，已重新规划","経路を外れたので再検索しました","Lệch đường · Đã tìm đường mới","ออกนอกเส้นทาง · หาเส้นทางใหม่แล้ว","Сход с маршрута · Найден новый","خرجت عن المسار · وجدنا مسارًا جديدًا","बाटो छुट्यो · नयाँ बाटो भेटियो"],
+"경로를 찾는 중이에요":["Still finding the route","正在查找路线","経路を探しています","Đang tìm đường","กำลังหาเส้นทาง","Маршрут ещё ищем","ما زلنا نبحث عن المسار","बाटो खोज्दैछ"],
+"경로를 다시 찾았어요":["Found the route again","已重新查找路线","経路を再検索しました","Đã tìm lại đường","หาเส้นทางใหม่แล้ว","Маршрут обновлён","أُعيد إيجاد المسار","बाटो फेरि भेटियो"],
+"저장했어요":["Saved","已保存","保存しました","Đã lưu","บันทึกแล้ว","Сохранено","تم الحفظ","सुरक्षित भयो"],
+"현재 위치로 채웠어요":["Filled with current location","已用当前位置填写","現在地で入力しました","Đã điền bằng vị trí hiện tại","กรอกด้วยตำแหน่งปัจจุบันแล้ว","Заполнено текущим местом","تمت التعبئة بالموقع الحالي","हालको स्थानले भरियो"],
+"현재 위치를 확인하지 못했어요":["Couldn’t find your current location","无法确认当前位置","現在地を確認できませんでした","Không xác định được vị trí hiện tại","หาตำแหน่งปัจจุบันไม่ได้","Не удалось определить место","تعذر تحديد موقعك الحالي","हालको स्थान भेटिएन"],
+"이 기기 브라우저는 진동을 지원하지 않아 화면 점멸로만 알려요":["This browser can’t vibrate, so it alerts by flashing the screen","此浏览器不支持振动，仅用屏幕闪烁提醒","このブラウザは振動に対応していないため、画面の点滅だけで知らせます","Trình duyệt này không rung được nên chỉ báo bằng nháy màn hình","เบราว์เซอร์นี้สั่นไม่ได้ จึงแจ้งด้วยหน้าจอกะพริบเท่านั้น","Браузер не умеет вибрировать, оповещаем миганием экрана","هذا المتصفح لا يدعم الاهتزاز، لذا ننبّه بوميض الشاشة فقط","यो ब्राउजरले कम्पन गर्दैन, स्क्रिन झिमझिमबाट मात्र सूचना दिन्छ"],
+"예: 홍길동":["e.g. Hong Gildong","例：洪吉童","例：ホン・ギルドン","VD: Hong Gildong","เช่น ฮง กิลดง","напр.: Хон Гильдон","مثال: هونغ غيلدونغ","उदाहरण: होङ गिल्दोङ"],
+"예: 충남 아산시 탕정면 …":["e.g. Tangjeong-myeon, Asan …","例：忠南牙山市汤井面…","例：忠南牙山市湯井面…","VD: Tangjeong-myeon, Asan …","เช่น ทังจองมยอน อาซาน …","напр.: Асан, Танджон …","مثال: تانغجونغ، آسان …","उदाहरण: ताङजोङ, आसान …"],
+"예: 수어, 문자":["e.g. sign language, text","例：手语、文字","例：手話、文字","VD: ngôn ngữ ký hiệu, nhắn tin","เช่น ภาษามือ ข้อความ","напр.: жестовый язык, текст","مثال: لغة الإشارة، الرسائل","उदाहरण: साङ्केतिक भाषा, सन्देश"],
+"예: 가족 이름":["e.g. family member name","例：家人姓名","例：家族の名前","VD: tên người thân","เช่น ชื่อคนในครอบครัว","напр.: имя родственника","مثال: اسم أحد الأقارب","उदाहरण: परिवारको नाम"],
+"예: 탕정면 행정복지센터":["e.g. Tangjeong Community Center","例：汤井面行政福利中心","例：湯井面行政福祉センター","VD: Trung tâm Tangjeong","เช่น ศูนย์ชุมชนทังจอง","напр.: центр Танджон","مثال: مركز تانغجونغ المجتمعي","उदाहरण: ताङजोङ सामुदायिक केन्द्र"],
+"주민센터에서 안내받은 번호":["Number given by the center","社区中心告知的号码","住民センターから案内された番号","Số do trung tâm cung cấp","เบอร์ที่ศูนย์แจ้ง","Номер от центра","الرقم الذي أعطاه المركز","केन्द्रले दिएको नम्बर"]
+};
+for(const k in X2)if(!D[k])D[k]=X2[k];
+const turnTr={
+"왼쪽으로":["In $1, turn left","$1后左转","$1先を左へ","Sau $1, rẽ trái","อีก $1 เลี้ยวซ้าย","Через $1 налево","بعد $1 انعطف يسارًا","$1 पछि बायाँ"],
+"왼쪽 방향으로":["In $1, bear left","$1后靠左","$1先を左方向へ","Sau $1, chếch trái","อีก $1 เบี่ยงซ้าย","Через $1 левее","بعد $1 اتجه قليلًا يسارًا","$1 पछि अलि बायाँ"],
+"왼쪽으로 크게":["In $1, sharp left","$1后向左急转","$1先を大きく左へ","Sau $1, rẽ gắt trái","อีก $1 เลี้ยวซ้ายหักศอก","Через $1 резко налево","بعد $1 انعطف يسارًا بحدة","$1 पछि तीव्र बायाँ"],
+"오른쪽으로":["In $1, turn right","$1后右转","$1先を右へ","Sau $1, rẽ phải","อีก $1 เลี้ยวขวา","Через $1 направо","بعد $1 انعطف يمينًا","$1 पछि दायाँ"],
+"오른쪽 방향으로":["In $1, bear right","$1后靠右","$1先を右方向へ","Sau $1, chếch phải","อีก $1 เบี่ยงขวา","Через $1 правее","بعد $1 اتجه قليلًا يمينًا","$1 पछि अलि दायाँ"],
+"오른쪽으로 크게":["In $1, sharp right","$1后向右急转","$1先を大きく右へ","Sau $1, rẽ gắt phải","อีก $1 เลี้ยวขวาหักศอก","Через $1 резко направо","بعد $1 انعطف يمينًا بحدة","$1 पछि तीव्र दायाँ"],
+"직진":["In $1, go straight","$1后直行","$1先を直進","Sau $1, đi thẳng","อีก $1 ตรงไป","Через $1 прямо","بعد $1 استمر مستقيمًا","$1 पछि सिधा"],
+"뒤로 돌아":["In $1, turn around","$1后掉头","$1先でUターン","Sau $1, quay lại","อีก $1 กลับรถ","Через $1 развернитесь","بعد $1 استدر","$1 पछि फर्कनुहोस्"],
+"회전교차로에서 나가기":["In $1, exit the roundabout","$1后驶出环岛","$1先でロータリーを出る","Sau $1, ra khỏi vòng xuyến","อีก $1 ออกจากวงเวียน","Через $1 съезд с кольца","بعد $1 اخرج من الدوار","$1 पछि गोलचक्करबाट निस्कनुहोस्"],
+"계속 가기":["In $1, keep going","$1后继续前行","$1先もそのまま進む","Sau $1, tiếp tục đi","อีก $1 เดินต่อ","Через $1 продолжайте","بعد $1 تابع السير","$1 पछि अगाडि बढ्नुहोस्"]};
+for(const k in turnTr)RULES.push([new RegExp('^(\\S+) 앞에서 '+k+'$'),turnTr[k]]);
+RULES.push(
+ [/^(\S+) 앞 도착$/,["Arrive in $1","$1后到达","$1先で到着","Đến nơi sau $1","อีก $1 ถึงที่หมาย","Прибытие через $1","الوصول بعد $1","$1 पछि पुगिन्छ"]],
+ [/^(\S*(?:로|길)) 방향$/,["toward $1","往$1方向","$1方面","hướng $1","ไปทาง $1","в сторону $1","باتجاه $1","$1 तर्फ"]],
+ [/^(\d+)분 · (\d\d:\d\d) 도착$/,["$1 min · arrive $2","$1分钟 · $2到达","$1分・$2着","$1 phút · đến lúc $2","$1 นาที · ถึง $2","$1 мин · прибытие в $2","$1 د · الوصول $2","$1 मिनेट · $2 मा पुगिन्छ"]],
+ [/^현재 위치 · (.+)$/,["Current location · $1","当前位置 · $1","現在地 · $1","Vị trí hiện tại · $1","ตำแหน่งปัจจุบัน · $1","Текущее место · $1","الموقع الحالي · $1","हालको स्थान · $1"]],
+ [/^현재 위치: (.+)$/,["Current location: $1","当前位置：$1","現在地：$1","Vị trí hiện tại: $1","ตำแหน่งปัจจุบัน: $1","Текущее место: $1","الموقع الحالي: $1","हालको स्थान: $1"]],
+ [/^문자 번호 (.+)$/,["Text number $1","短信号码 $1","SMS番号 $1","Số nhắn tin $1","เบอร์ข้อความ $1","Номер для SMS $1","رقم الرسائل $1","SMS नम्बर $1"]]
+);})();
+
+/* ---------- 공통 ---------- */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const smsHref=(num,body)=>`sms:${num}${IOS?'&':'?'}body=${encodeURIComponent(body)}`;
+const R2D=180/Math.PI,D2R=Math.PI/180;
+function gdist(a,b){const dLa=(b.lat-a.lat)*D2R,dLo=(b.lon-a.lon)*D2R,s=Math.sin(dLa/2)**2+Math.cos(a.lat*D2R)*Math.cos(b.lat*D2R)*Math.sin(dLo/2)**2;return 2*6371000*Math.asin(Math.sqrt(s))}
+function gbear(a,b){const y=Math.sin((b.lon-a.lon)*D2R)*Math.cos(b.lat*D2R),x=Math.cos(a.lat*D2R)*Math.sin(b.lat*D2R)-Math.sin(a.lat*D2R)*Math.cos(b.lat*D2R)*Math.cos((b.lon-a.lon)*D2R);return (Math.atan2(y,x)*R2D+360)%360}
+const offsetPt=(o,dn,de)=>({lat:o.lat+dn/111320,lon:o.lon+de/(111320*Math.cos(o.lat*D2R))});
+async function getJSON(urls,opt,ms=20000){
+ let last;for(const u of urls){
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);
+  try{const r=await fetch(u,{...opt,signal:ac.signal});clearTimeout(t);if(r.ok)return await r.json();last=new Error('HTTP '+r.status)}catch(e){clearTimeout(t);last=e}
+ }throw last||new Error('fail')}
+/* 여러 서버에 동시에 묻고 먼저 온 답을 쓴다 */
+function getAny(urls,ms=25000){
+ const acs=urls.map(()=>new AbortController()),t=setTimeout(()=>acs.forEach(a=>a.abort()),ms);
+ return Promise.any(urls.map((u,i)=>fetch(u,{signal:acs[i].signal}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})))
+  .then(j=>{clearTimeout(t);acs.forEach(a=>a.abort());return j},e=>{clearTimeout(t);throw e});
+}
+const rerender=()=>{if(A||!$('#ob').hidden||!$('#show').hidden)return;const v=cur().v,ae=document.activeElement;
+ if(v==='profile'||v==='nav'||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))return;render()};
+
+/* ---------- 내 정보 ---------- */
+const P=Object.assign({name:'',addr:'',comm:'',ecName:'',ecNum:'',cName:'',cNum:''},store.get('profile',{}));
+if(!P.comm)P.comm=S.first==='sign'?'수어, 문자':'문자';
+const saveP=()=>store.set('profile',P);
+
+/* ---------- 현재 위치 ---------- */
+const EX={lat:36.7866,lon:127.0820,label:'탕정면(예시)',addr:'충남 아산시 탕정면 (예시 위치)'};
+const Loc={pos:store.get('lastPos',null),addr:store.get('lastAddr',''),area:store.get('lastArea',''),geoAt:store.get('lastGeoAt',null),
+ st:'idle',heading:null,watchId:null};
+if(Loc.pos&&Date.now()-(Loc.pos.ts||0)>6*3600e3)Loc.st='old';
+/* 권한이 꺼지면 예전 위치를 쓰지 않는다 (오래된 위치가 신고 문자에 들어가지 않게) */
+function forgetLoc(){Loc.pos=null;Loc.addr='';Loc.area='';Loc.geoAt=null;['lastPos','lastAddr','lastArea','lastGeoAt'].forEach(k=>store.set(k,null))}
+const canGeo=()=>'geolocation' in navigator&&window.isSecureContext;
+function locLabel(){
+ if(!canGeo())return '위치 사용 불가';
+ if(Loc.st==='asking'&&!Loc.pos)return '위치 확인 중';
+ if(Loc.st==='denied')return '위치 꺼짐';
+ if(Loc.pos)return Loc.area||'현재 위치';
+ return '위치 켜기';
+}
+function whereText(){
+ if(Loc.pos){const p=Loc.pos,old=Date.now()-(p.ts||0)>10*60000;return `${Loc.addr||'주소 확인 중'} (위도 ${p.lat.toFixed(5)}, 경도 ${p.lon.toFixed(5)}, 오차 약 ${Math.round(p.acc||0)}m${old?`, ${hm(p.ts)}에 확인한 위치`:''})`}
+ if(P.addr)return `${P.addr} (등록한 주소, 현재 위치 아님)`;
+ return '현재 위치를 확인하지 못했습니다';
+}
+async function geocode(force){
+ const p=Loc.pos;if(!p)return;
+ if(!force&&Loc.geoAt&&Loc.addr&&gdist(p,Loc.geoAt)<120)return;
+ try{
+  const j=await getJSON([`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${p.lat}&lon=${p.lon}&zoom=18&addressdetails=1&accept-language=ko`],{headers:{'Accept-Language':'ko'}},12000);
+  const a=j.address||{},seen=new Set();
+  const parts=[a.province||a.state,a.city||a.county,a.borough||a.city_district,a.town||a.village||a.suburb||a.quarter,a.road,a.house_number].filter(x=>x&&!seen.has(x)&&seen.add(x));
+  Loc.addr=parts.join(' ')||j.display_name||'';
+  Loc.area=a.quarter||a.suburb||a.town||a.village||a.neighbourhood||a.borough||a.city||a.county||'';
+  if(a.country_code&&a.country_code!=='kr')Loc.area=(a.city||a.town||a.country||'국외');
+  Loc.geoAt={lat:p.lat,lon:p.lon};
+  store.set('lastAddr',Loc.addr);store.set('lastArea',Loc.area);store.set('lastGeoAt',Loc.geoAt);
+ }catch(e){}
+}
+function setPos(c,ts){
+ const prev=Loc.pos;
+ Loc.pos={lat:c.latitude,lon:c.longitude,acc:c.accuracy,ts:ts||Date.now()};Loc.st='ok';
+ if(c.heading!=null&&!isNaN(c.heading)&&(c.speed||0)>0.6)Loc.course=c.heading;
+ store.set('lastPos',Loc.pos);
+ return !prev||gdist(prev,Loc.pos)>60;
+}
+let locP=null;
+function locate(quiet){
+ if(!canGeo()){Loc.st='off';if(!quiet)toast(window.isSecureContext?'이 브라우저는 위치를 지원하지 않아요':'https 주소에서만 위치를 쓸 수 있어요');rerender();return Promise.resolve(null)}
+ if(locP)return locP;
+ if(!Loc.pos)Loc.st='asking';
+ rerender();
+ locP=new Promise(res=>navigator.geolocation.getCurrentPosition(async g=>{
+   setPos(g.coords,g.timestamp);await geocode();locP=null;res(Loc.pos);rerender();Shel.ensure();
+  },e=>{locP=null;Loc.st=e.code===1?'denied':(Loc.pos?'ok':'err');if(e.code===1)forgetLoc();
+   if(!quiet)toast(e.code===1?'브라우저에서 위치 권한을 허용해 주세요':'위치를 확인하지 못했어요. 밖이나 창가에서 다시 해 보세요');
+   res(null);rerender()},
+  {enableHighAccuracy:true,timeout:20000,maximumAge:30000}));
+ return locP;
+}
+// 이미 허용된 경우 조용히 위치를 가져온다
+(async()=>{try{if(navigator.permissions){const s=await navigator.permissions.query({name:'geolocation'});
+ if(s.state==='granted')locate(true);else if(s.state==='denied'){Loc.st='denied';forgetLoc();rerender()}
+ s.onchange=()=>{if(s.state==='granted')locate(true);else if(s.state==='denied'){Loc.st='denied';forgetLoc();rerender()}}}}catch(e){}})();
+
+/* ---------- 주변 대피 장소 (OSM) ---------- */
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const Shel={list:null,at:null,st:'idle',
+ init(){const c=store.get('shel',null);if(c&&c.list&&c.at){this.list=c.list;this.at=c.at}},
+ real(){return !!(Loc.pos&&this.list&&this.at&&gdist(Loc.pos,this.at)<700)},
+ async ensure(force){
+  if(!Loc.pos||this.st==='loading')return;
+  if(!force&&this.real())return;
+  this.st='loading';rerender();
+  const {lat,lon}=Loc.pos,R=1500,a=`(around:${R},${lat},${lon})`;
+  const q=`[out:json][timeout:25];(nwr${a}["leisure"="park"]["name"];nwr${a}["amenity"="school"]["name"];nwr${a}["emergency"="assembly_point"];nwr${a}["amenity"~"^(community_centre|townhall|shelter)$"]["name"];nwr${a}["social_facility"="shelter"];nwr${a}["parking"="underground"];nwr${a}["railway"="subway_entrance"];nwr${a}["amenity"="parking"]["parking"="underground"];);out center 150;`;
+  try{
+   const j=await getAny(OVERPASS.map(u=>u+'?data='+encodeURIComponent(q)),45000);
+   const seen=new Set(),out=[];
+   for(const e of j.elements||[]){
+    const t=e.tags||{},c=e.center||{lat:e.lat,lon:e.lon};if(c.lat==null)continue;
+    let type,name=t.name||'';
+    if(t.emergency==='assembly_point'){type='outdoor';name=name||'옥외 대피장소'}
+    else if(t.leisure==='park')type='outdoor';
+    else if(t.amenity==='school'){type='outdoor';name+=' 운동장'}
+    else if(t.amenity==='shelter'||t.social_facility==='shelter'){type='shelter';name=name||'대피 시설'}
+    else if(t.amenity==='community_centre'||t.amenity==='townhall')type='shelter';
+    else if(t.railway==='subway_entrance'){type='civil';name=(t.name?t.name:(t['ref']?'지하철 '+t.ref+'번 출구':'지하철역 출입구'))}
+    else if(t.parking==='underground'){type='civil';name=name||'지하 주차장'}
+    else continue;
+    const key=type+name;if(seen.has(key))continue;seen.add(key);
+    out.push({id:'o'+e.id,type,name,lat:c.lat,lon:c.lon,osm:1,deaf:0});
+   }
+   // 학교는 실내 구호소(체육관)로도 많이 지정된다
+   (j.elements||[]).filter(e=>(e.tags||{}).amenity==='school'&&e.tags.name).forEach(e=>{const c=e.center||{lat:e.lat,lon:e.lon};if(c.lat!=null&&!seen.has('shelter'+e.tags.name+' 체육관')){seen.add('shelter'+e.tags.name+' 체육관');out.push({id:'g'+e.id,type:'shelter',name:e.tags.name+' 체육관',lat:c.lat,lon:c.lon,osm:1,gym:1})}});
+   const me=Loc.pos,by={outdoor:[],shelter:[],civil:[]};
+   out.forEach(s=>{s.m0=gdist(me,s);by[s.type].push(s)});
+   const list=[].concat(...Object.values(by).map(a=>a.sort((x,y)=>x.m0-y.m0).slice(0,5)));
+   this.list=list;this.at={lat,lon};this.st=list.length?'ok':'none';
+   store.set('shel',{list,at:this.at});
+  }catch(e){this.st='err'}
+  rerender();
+ }};
+Shel.init();
+
+/* 대피소 목록: 실제 위치가 있으면 주변 장소, 없으면 탕정면 예시 */
+shelters=function(d){
+ const ok=SUIT[d],real=Shel.real(),me=real?Loc.pos:EX;
+ const src=real?Shel.list:SH.map(s=>({...s,...offsetPt(EX,s.dn,s.de)}));
+ let out=src.map(s=>({cap:0,...s,m:Math.round(gdist(me,s)),br:gbear(me,s),ok:ok.includes(s.type)}));
+ if(!out.some(s=>s.ok))out.forEach(s=>{s.ok=true;s.loose=1});
+ return out.sort((a,b)=>(b.ok-a.ok)||(a.m-b.m));
+};
+
+/* ---------- 지도 (Leaflet) ---------- */
+let MAP=null,mapLayers={};
+const hasLeaflet=()=>typeof window.L==='object'&&window.L.map&&navigator.onLine;
+function killMap(){if(MAP){try{MAP.stop();MAP.off();MAP.remove()}catch(e){}MAP=null;mapLayers={}}}
+const pinIcon=(txt,bg,big)=>window.L.divIcon({className:'rpin',html:`<span style="background:${bg};${big?'width:30px;height:30px;font-size:13px':''}">${txt}</span>`,iconSize:big?[30,30]:[24,24],iconAnchor:big?[15,15]:[12,12]});
+const meIcon=h=>window.L.divIcon({className:'rme',html:`<span class="rme-in">${h!=null?`<i style="transform:rotate(${h}deg)"></i>`:''}<b></b></span>`,iconSize:[44,44],iconAnchor:[22,22]});
+function mapBox(id,h){return `<div class="map"><div id="${id}" class="lmap" style="height:${h}px"></div><div class="map-foot"><span>${Shel.real()?'내 주변 · OpenStreetMap':'예시 위치 · OpenStreetMap'}</span><span>${navigator.onLine?'온라인 지도':'오프라인'}</span></div></div>`}
+const _shelterMap=shelterMap;
+shelterMap=function(list,sel,d){return hasLeaflet()?mapBox('lmapEvac',290):_shelterMap(list,sel,d)};
+function drawEvacMap(){
+ const el=$('#lmapEvac');if(!el||!hasLeaflet())return;
+ const Lf=window.L,d=S.evacDis,list=shelters(d),ok=list.filter(s=>s.ok),sel=ok.find(s=>s.id===S.evacSel)||ok[0],me=Shel.real()?Loc.pos:EX;
+ MAP=Lf.map(el,{zoomControl:false,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false}).setView([me.lat,me.lon],15);
+ Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(MAP);
+ const pts=[[me.lat,me.lon]];
+ list.forEach((s,i)=>{const on=sel&&s.id===sel.id;const m=Lf.marker([s.lat,s.lon],{icon:pinIcon(i+1,on?'var(--brand)':s.ok?'var(--ok)':'#9A9A9A',on),opacity:s.ok?1:.5,zIndexOffset:on?500:0}).addTo(MAP);
+  if(s.ok)m.on('click',()=>{S.evacSel=s.id;render()});if(s.ok&&pts.length<6||on)pts.push([s.lat,s.lon])});
+ if(sel)Lf.polyline([[me.lat,me.lon],[sel.lat,sel.lon]],{color:'#E2560B',weight:4,dashArray:'2 9',lineCap:'round'}).addTo(MAP);
+ Lf.marker([me.lat,me.lon],{icon:meIcon(null),zIndexOffset:1000}).addTo(MAP);
+ MAP.fitBounds(pts,{padding:[30,30],maxZoom:16});
+}
+
+/* ---------- 화면 덮어쓰기 ---------- */
+const _home=V2.home;
+V2.home=()=>{let h=_home();
+ const sub=Loc.pos?`현재 위치 · ${esc(Loc.addr||'주소 확인 중')}`:Loc.st==='denied'?'위치가 꺼져 있어요 · 눌러서 켜기':'위치를 허용하면 지금 있는 지역이 보여요';
+ h=h.replace('<div class="status"><span class="ico">','<button class="status" data-a="locate"><span class="ico">').replace('<small>충남 아산시 탕정면 기준</small></span></div>',`<small>${sub}</small></span></button>`);
+ return h.replace(`<small>${'꺼짐'}</small>`,'<small>앱에서 연결</small>');
+};
+const _renderShell=renderShell;
+renderShell=function(){_renderShell();
+ const pl=document.querySelector('#top .place');
+ if(pl)pl.outerHTML=`<button class="place" data-a="locate" aria-label="현재 위치">${X.pin}<span>${esc(locLabel())}</span></button>`;
+ const sb=document.querySelector('#sbar .r > span');if(sb&&!navigator.onLine)sb.textContent='오프라인';
+};
+
+const _evac=V2.evac;
+V2.evac=()=>{
+ let ban='';const real=Shel.real();
+ if(!Loc.pos)ban=`<div class="rban"><span class="grow"><b>예시 위치(탕정면) 기준이에요</b><small>위치를 허용하면 내 주변 대피 장소를 찾아요</small></span><button class="btn" data-a="locate">내 위치</button></div>`;
+ else if(Shel.st==='loading')ban=`<div class="rban"><span class="grow"><b>내 주변 대피 장소를 찾는 중…</b><small>${esc(Loc.addr||'')}</small></span></div>`;
+ else if(real&&shelters(S.evacDis).some(s=>s.loose))ban=`<div class="rban"><span class="grow"><b>이 재난에 맞는 장소를 주변에서 못 찾았어요</b><small>가까운 장소를 모두 보여 줘요</small></span></div>`;
+ else if(!real)ban=`<div class="rban"><span class="grow"><b>주변 장소를 불러오지 못했어요</b><small>${navigator.onLine?'잠시 뒤 다시 해 보세요 · 지금은 예시를 보여 줘요':'인터넷이 끊겨 예시를 보여 줘요'}</small></span><button class="btn" data-a="shelRetry">다시 찾기</button></div>`;
+ let h=_evac();
+ h=h.replace('<p class="note">대피소 이름과 위치는 시연용 예시예요.</p>',real?'<p class="note">OpenStreetMap에 등록된 주변 학교·공원·주민센터·지하시설이에요. 공식 지정 대피소인지는 국민재난안전포털(safekorea.go.kr)에서 확인하세요.</p>':'<p class="note">대피소 이름과 위치는 시연용 예시예요.</p>');
+ h=h.replace(/<span class="fchip">0명<\/span>/,'');
+ return ban+h;
+};
+
+/* ---------- 119 문자 ---------- */
+sosText=function(d){return `[문자신고] 청각장애인이라 통화가 어렵습니다. ${H[d].name} 상황입니다. 위치: ${whereText()}.${P.name?` 이름: ${P.name}.`:''} 문자로 답해 주세요.`};
+const _sos=V2.sos;
+V2.sos=()=>{const st=Loc.pos?`<span class="state on">위치 포함</span>`:`<button class="btn" data-a="locate">위치 넣기</button>`;
+ return _sos().replace(/href="sms:119\?body=/,`href="sms:119${IOS?'&':'?'}body=`)
+  .replace('<div class="sec">보낼 문장</div>',`<div class="sec">보낼 문장 ${st}</div>`);
+};
+
+/* ---------- 주민센터 (실제 문자) ---------- */
+pushMine=function(){return 'skip'};
+reply=function(){};
+function centerText(k){
+ const who=P.name||'SAFE SIGNAL 사용자';
+ const what={safe:'안전합니다',help:'도움이 필요합니다'}[k]||k;
+ return `[SAFE SIGNAL] ${who}: ${what}.${S.loc?` 위치: ${whereText()}.`:''} 청각장애로 문자로 연락 바랍니다.`;
+}
+function sendCenter(text,label){
+ if(!P.cNum){toast('내 정보에서 주민센터 문자 번호를 먼저 등록해 주세요');if(A)return;go('profile');return}
+ S.msgs=S.msgs.filter(m=>m.from==='m');S.msgs.push({from:'m',text:label||text,ts:Date.now(),via:'문자 앱으로 보냄'});S.msgs=S.msgs.slice(-30);save();
+ location.href=smsHref(P.cNum.replace(/[^0-9+]/g,''),text);
+}
+sendStatus=function(k){if(S.loc&&!Loc.pos)locate(true);sendCenter(centerText(k),k==='safe'?'안전합니다':'도움이 필요합니다');if(!A)render()};
+V2.center=()=>{const mine=S.msgs.filter(m=>m.from==='m');
+ return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="grow"><b style="font-size:17px;font-weight:700">${esc(P.cName||'주민센터')}</b><small>${P.cNum?`문자 번호 ${esc(P.cNum)}`:'문자 번호가 아직 없어요'}</small></span>${P.cNum?'<span class="pill">등록됨</span>':'<button class="btn" data-a="go" data-v="profile">등록하기</button>'}</div></div>
+ <div class="card"><div class="sec">지금 내 상태 알리기</div><div class="status2"><button class="sbtn" data-a="status" data-k="safe">안전해요</button><button class="sbtn help" data-a="status" data-k="help">도움이 필요해요</button></div><small style="color:var(--muted);font-size:13px">${S.loc?(Loc.pos?'현재 위치가 문자에 함께 들어가요.':'위치를 확인하면 문자에 함께 넣어요.'):'위치 제공을 꺼 두어 위치는 넣지 않아요.'} 누르면 휴대폰 문자 앱이 열려요.</small></div>
+ <div class="card"><div class="sec">보낸 기록</div><div class="thread" aria-live="polite">${mine.length?mine.map(m=>`<div class="bub m"><span>${esc(m.text)}</span><small>${ymd(m.ts)}${m.via?' · '+m.via:''}</small></div>`).join(''):'<small style="color:var(--muted)">아직 보낸 문자가 없어요</small>'}</div></div>
+ <p class="note">답장은 휴대폰 문자 앱으로 와요. 문자는 인터넷이 끊겨도 기지국만 살아 있으면 가요.</p>`};
+
+/* ---------- 워치 (웹에서는 연결 불가) ---------- */
+S.watch=false;
+V2.watch=()=>`<div class="card"><div class="sec">워치 연결</div><small style="color:var(--sub);font-size:14px;line-height:1.6">갤럭시워치 연결은 설치형 SAFE SIGNAL 앱에서 블루투스로 해요. 웹 시안에서는 워치를 연결할 수 없어서 휴대폰 진동과 화면으로만 알려요.</small></div>
+ <div class="card"><div class="sec">워치 화면</div><div class="watches"><div class="watch" ${hz('earthquake')}>${I.earthquake}<b>지진</b><span>탁자 아래로<br>머리 보호</span><i>확인</i></div><div class="watch" ${hz('fire')}><span style="font-size:24px;font-weight:900">119</span><span>문자 신고<br>위치 포함</span><i>보내기</i></div></div>
+ <small style="color:var(--muted);font-size:13px;line-height:1.55">워치에는 재난 종류와 한 줄 행동 지시, 119 문자 신고만 떠요. 수면 중에는 위급·긴급재난문자만 워치로 전달해요.</small></div>`;
+
+/* ---------- 받는 길: 실제 인터넷 상태 ---------- */
+const syncNet=()=>{S.net=navigator.onLine?'data':'sms'};syncNet();
+addEventListener('online',()=>{syncNet();rerender();if(Loc.pos)Shel.ensure()});
+addEventListener('offline',()=>{syncNet();rerender()});
+
+/* ---------- 설정·내 정보 ---------- */
+TITLE.profile='내 정보';
+const _settings=V2.settings;
+V2.settings=()=>_settings().replace(/<div class="card flush"><div class="row"><span class="ico">(<svg[^]*?<\/svg>)<\/span><span class="grow"><b>김하늘 \(예시\)<\/b><small>[^<]*<\/small><\/span><\/div><\/div>/,
+  (m,ic)=>`<div class="card flush">${rowLink('profile',`<span class="ico">${ic}</span>`,esc(P.name||'내 정보 등록하기'),esc([P.addr,P.comm].filter(Boolean).join(' · ')||'이름·주소·비상연락처·주민센터 번호'))}</div>`)
+ .replace('<b>워치</b><small>연결됨</small>','<b>워치</b><small>설치형 앱에서 연결</small>');
+const fld=(id,label,val,type,ph)=>`<label class="rfield" for="${id}"><span>${label}</span><input id="${id}" type="${type||'text'}" value="${esc(val)}" placeholder="${esc(ph||'')}" ${type==='tel'?'inputmode="tel" autocomplete="off"':''}></label>`;
+V2.profile=()=>`<div class="card"><div class="sec">나</div>
+  ${fld('pName','이름',P.name,'text','예: 홍길동')}
+  ${fld('pAddr','사는 곳',P.addr,'text','예: 충남 아산시 탕정면 …')}
+  <button class="btn" data-a="pFill" style="align-self:flex-start">${X.pin.replace('<svg','<svg width="14" height="14" style="vertical-align:-2px"')} 현재 위치로 채우기</button>
+  ${fld('pComm','의사소통',P.comm,'text','예: 수어, 문자')}</div>
+ <div class="card"><div class="sec">비상연락처</div>${fld('pEcName','이름',P.ecName,'text','예: 가족 이름')}${fld('pEcNum','전화번호',P.ecNum,'tel','010-0000-0000')}</div>
+ <div class="card"><div class="sec">주민센터</div>${fld('pCName','이름',P.cName,'text','예: 탕정면 행정복지센터')}${fld('pCNum','문자 받을 번호',P.cNum,'tel','주민센터에서 안내받은 번호')}
+  <small style="color:var(--muted);font-size:13px">'안전해요·도움이 필요해요'를 누르면 이 번호로 문자 앱이 열려요.</small></div>
+ <p class="note">내 정보는 이 브라우저에만 저장돼요. 어디로도 보내지 않아요.</p>
+ <div class="bottom-cta" style="display:flex;flex-direction:column;gap:8px"><button class="cta primary" data-a="pSave">저장하기</button><button class="cta soft" data-a="ccMe">소통카드로 크게 보여 주기</button></div>`;
+function readProfile(){const g=id=>(document.getElementById(id)||{}).value;
+ [['name','pName'],['addr','pAddr'],['comm','pComm'],['ecName','pEcName'],['ecNum','pEcNum'],['cName','pCName'],['cNum','pCNum']].forEach(([k,id])=>{const v=g(id);if(v!=null)P[k]=v.trim()});saveP()}
+
+/* 소통카드 '내 정보 카드'에 실제 정보 */
+const _renderShow=renderShow;
+renderShow=function(){_renderShow();if(!S.cc||!S.cc.me)return;
+ const dl=document.querySelector('#show .idcard dl');if(!dl)return;
+ const ec=[P.ecName,P.ecNum].filter(Boolean).join(' ');
+ dl.innerHTML=`<dt>이름</dt><dd>${esc(P.name||'(등록 안 함)')}</dd><dt>의사소통</dt><dd>${esc(P.comm||'수어, 문자')}</dd><dt>주소</dt><dd>${esc(P.addr||'(등록 안 함)')}</dd>${Loc.pos?`<dt>지금 위치</dt><dd>${esc(Loc.addr||'확인 중')}</dd>`:''}<dt>비상연락처</dt><dd>${esc(ec||'(등록 안 함)')}</dd>`;
+ const n=document.querySelector('#show .idcard + .note');if(n)n.textContent=P.name?'설정 > 내 정보에서 고칠 수 있어요.':'설정 > 내 정보에서 이름과 비상연락처를 등록하세요.';
+ txNode($('#show'));
+};
+
+/* ---------- 처음 설정 ---------- */
+const _renderOb=renderOb;
+renderOb=function(){_renderOb();const o=S.ob;if(!o)return;const b=$('.ob-body');
+ if(o.step===4&&b)b.innerHTML=`<h2>위치를 켜 주세요</h2><p class="lead">재난이 났을 때 내 주변 대피소를 찾고, 119·주민센터 문자에 지금 위치를 넣어요.</p><div class="scan"><span class="ring">${X.pin}</span><b>${Loc.pos?esc(Loc.addr||'위치를 확인했어요'):Loc.st==='denied'?'위치 권한이 꺼져 있어요':'아직 위치를 쓰지 않아요'}</b><small style="color:var(--muted);text-align:center">워치 연결은 설치형 앱에서 할 수 있어요</small></div>${Loc.pos?'':'<button class="cta soft" data-a="obLoc">위치 허용하기</button>'}`;
+ if(o.step===5&&b)b.innerHTML=b.innerHTML.replace('탕정면 행정복지센터가','등록한 주민센터가');
+ txNode($('#ob'));
+};
+const _finishOb=finishOb;
+finishOb=function(done){_finishOb(done);S.watch=false;if(done&&!P.comm)P.comm=S.first==='sign'?'수어, 문자':'문자';saveP();render()};
+
+/* ---------- 알림: 화면 꺼짐 방지 ---------- */
+let wake=null;
+const _openAlert=openAlert;
+openAlert=function(d){_openAlert(d);try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}
+ if(!navigator.vibrate)toast('이 기기 브라우저는 진동을 지원하지 않아 화면 점멸로만 알려요');};
+const _closeAlert=closeAlert;
+closeAlert=function(how){const r=_closeAlert(how);try{wake&&wake.release()}catch(e){}wake=null;return r};
+
+/* ===================================================================
+   도보 길 안내 (OSRM 도보 경로 + GPS 추적 + 나침반)
+   =================================================================== */
+const OSRM=['https://routing.openstreetmap.de/routed-foot/route/v1/foot/'];
+const NAV={on:false,sid:null,d:null,dest:null,route:null,st:'idle',me:null,along:0,off:0,arrived:false,sim:null,lastReroute:0,cued:new Set(),watch:null,heading:null};
+const TURN={left:'왼쪽으로','slight left':'왼쪽 방향으로','sharp left':'왼쪽으로 크게',right:'오른쪽으로','slight right':'오른쪽 방향으로','sharp right':'오른쪽으로 크게',straight:'직진',uturn:'뒤로 돌아'};
+function prepRoute(coords,steps){
+ const pts=coords.map(([lon,lat])=>({lat,lon})),cum=[0];
+ for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+gdist(pts[i-1],pts[i]));
+ const st=steps.map(s=>{const loc={lat:s.maneuver.location[1],lon:s.maneuver.location[0]};let bi=0,bd=1e9;pts.forEach((p,i)=>{const dd=gdist(p,loc);if(dd<bd){bd=dd;bi=i}});return {type:s.maneuver.type,mod:s.maneuver.modifier||'',name:s.name||'',loc,at:cum[bi]}});
+ return {pts,cum,total:cum[cum.length-1],steps:st};
+}
+function project(r,p){
+ let best={d:1e9,along:0,i:0};
+ const kx=111320*Math.cos(p.lat*D2R),ky=110540;
+ for(let i=1;i<r.pts.length;i++){
+  const a=r.pts[i-1],b=r.pts[i],ax=(a.lon-p.lon)*kx,ay=(a.lat-p.lat)*ky,bx=(b.lon-p.lon)*kx,by=(b.lat-p.lat)*ky,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;
+  let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));
+  const x=ax+t*dx,y=ay+t*dy,d=Math.hypot(x,y);
+  if(d<best.d)best={d,along:r.cum[i-1]+t*(r.cum[i]-r.cum[i-1]),i};
+ }return best;
+}
+function pointAt(r,along){
+ for(let i=1;i<r.pts.length;i++)if(r.cum[i]>=along){const a=r.pts[i-1],b=r.pts[i],t=(along-r.cum[i-1])/((r.cum[i]-r.cum[i-1])||1);return {lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t,br:gbear(a,b)}}
+ const z=r.pts[r.pts.length-1];return {...z,br:0};
+}
+async function fetchRoute(from,to){
+ NAV.st='loading';
+ try{
+  const j=await getJSON(OSRM.map(u=>`${u}${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson&steps=true`),{},15000);
+  const rt=j.routes&&j.routes[0];if(!rt)throw new Error('no route');
+  NAV.route=prepRoute(rt.geometry.coordinates,rt.legs[0].steps);NAV.st='ok';
+ }catch(e){
+  NAV.route=prepRoute([[from.lon,from.lat],[to.lon,to.lat]],[{maneuver:{type:'depart',location:[from.lon,from.lat]},name:''},{maneuver:{type:'arrive',location:[to.lon,to.lat]},name:''}]);NAV.st='straight';
+ }
+ NAV.cued=new Set();NAV.along=0;
+}
+function navTarget(){const s=shelters(NAV.d).find(x=>x.id===NAV.sid)||shelters(NAV.d).filter(x=>x.ok)[0];return s}
+function initNav(sid,d){
+ stopNav();
+ Object.assign(NAV,{on:true,sid,d,arrived:false,route:null,st:'loading',along:0,off:0,lastReroute:Date.now(),cued:new Set(),heading:null,tok:(NAV.tok||0)+1});
+ NAV.dest=navTarget();NAV.real=Shel.real();
+ NAV.me=NAV.real&&Loc.pos?{...Loc.pos}:{lat:EX.lat,lon:EX.lon};
+}
+async function runNav(){
+ const tok=NAV.tok,real=NAV.real;if(!NAV.dest)return;
+ await fetchRoute(NAV.me,NAV.dest);
+ if(!NAV.on||tok!==NAV.tok)return;
+ render();
+ if(real&&canGeo())NAV.watch=navigator.geolocation.watchPosition(g=>{if(NAV.sim)return;setPos(g.coords,g.timestamp);onMove({lat:g.coords.latitude,lon:g.coords.longitude,acc:g.coords.accuracy})},()=>{},{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
+ startCompass();
+}
+function stopNav(){
+ if(NAV.watch!=null){try{navigator.geolocation.clearWatch(NAV.watch)}catch(e){}NAV.watch=null}
+ if(NAV.sim){clearInterval(NAV.sim);NAV.sim=null}
+ stopCompass();NAV.on=false;
+}
+function cue(kind){buzz({left:[160,120,160],right:[160,120,160,120,160],reroute:[650],arrive:[600,200,600]}[kind]||0)}
+async function onMove(p){
+ if(!NAV.on||!NAV.route||NAV.arrived)return;
+ NAV.me=p;
+ const r=NAV.route,pr=project(r,p);NAV.along=pr.along;NAV.off=pr.d;
+ const left=Math.max(0,r.total-pr.along),toDest=gdist(p,NAV.dest);
+ if(toDest<=20||left<=12){NAV.arrived=true;cue('arrive');if(NAV.sim){clearInterval(NAV.sim);NAV.sim=null}render();return}
+ if(NAV.st==='ok'&&pr.d>40&&Date.now()-NAV.lastReroute>10000&&!NAV.sim){
+  NAV.lastReroute=Date.now();cue('reroute');toast('경로를 벗어나 다시 찾았어요');await fetchRoute(p,NAV.dest);render();return}
+ const nx=nextStep();
+ if(nx&&nx.type!=='arrive'&&nx.type!=='depart'){const dd=nx.at-NAV.along,k=nx.at;
+  if(dd<=25&&!NAV.cued.has(k)){NAV.cued.add(k);if(/left/.test(nx.mod))cue('left');else if(/right/.test(nx.mod))cue('right')}}
+ updateNav();
+}
+function nextStep(){const r=NAV.route;if(!r)return null;return r.steps.find(s=>s.at>NAV.along+6&&s.type!=='depart')||r.steps[r.steps.length-1]}
+function instr(){
+ const r=NAV.route;if(!r)return {big:'경로를 찾는 중…',sub:''};
+ if(NAV.arrived)return {big:'도착했어요',sub:esc(NAV.dest.name)};
+ if(NAV.st==='straight')return {big:`${DIRS[Math.round(gbear(NAV.me,NAV.dest)/45)%8]}쪽으로 ${dist(Math.round(gdist(NAV.me,NAV.dest)))}`,sub:'길 정보를 못 받아 직선 방향으로 안내해요'};
+ const nx=nextStep(),dd=Math.max(0,Math.round(nx.at-NAV.along));
+ if(nx.type==='arrive')return {big:`${dist(dd)} 앞 도착`,sub:esc(NAV.dest.name)};
+ const t=nx.type==='roundabout'||nx.type==='rotary'?'회전교차로에서 나가기':(TURN[nx.mod]||'계속 가기');
+ return {big:`${dist(dd)} 앞에서 ${t}`,sub:nx.name?`${esc(nx.name)} 방향`:''};
+}
+function relArrow(){
+ if(!NAV.route||NAV.arrived)return 0;
+ const nx=nextStep(),tgt=NAV.st==='straight'?NAV.dest:(nx&&nx.at-NAV.along<40&&nx.type!=='arrive'?pointAt(NAV.route,Math.min(NAV.route.total,nx.at+25)):pointAt(NAV.route,Math.min(NAV.route.total,NAV.along+30)));
+ const b=gbear(NAV.me,tgt),h=NAV.heading!=null?NAV.heading:(Loc.course!=null&&!NAV.sim?Loc.course:null);
+ return h!=null?(b-h+360)%360:b;
+}
+const fmtETA=s=>{const t=new Date(Date.now()+s*1000);return `${p2(t.getHours())}:${p2(t.getMinutes())}`};
+function navNums(){const r=NAV.route,left=r?Math.max(0,Math.round(r.total-NAV.along)):Math.round(gdist(NAV.me,NAV.dest));const min=Math.max(1,Math.round(left/70));return {left,min,pct:r&&r.total?Math.round(NAV.along/r.total*100):0}}
+V2.nav=(p)=>{
+ const s=NAV.dest||navTarget();if(!s)return '<p class="note">대피소를 고르지 못했어요</p>';
+ const ins=instr(),n=navNums(),arr=NAV.arrived;
+ return `<div class="rnav ${arr?'arrived':''}" id="rnavTop"><div class="rnav-ar" id="rnavAr" style="transform:rotate(${relArrow()}deg)">${arr?X.check:I.arrow}</div><div class="grow"><b id="rnavBig">${ins.big}</b><small id="rnavSub">${ins.sub}</small></div></div>
+ ${hasLeaflet()?mapBox('lmapNav',300):_shelterMap(shelters(NAV.d||p.d),s,NAV.d||p.d)}
+ <div class="card"><div class="dirbox"><div style="min-width:0;flex:1"><div class="dir-name">${esc(s.name)}</div><small style="color:var(--muted)"><span>${TYPE[s.type]}</span>${NAV.real?'':' · <span>예시 위치</span>'}</small></div><div style="text-align:end"><div class="dir-way" id="rnavLeft">${arr?'도착':dist(n.left)}</div><small style="color:var(--muted)" id="rnavEta">${arr?'':`${n.min}분 · ${fmtETA(n.left/1.2)} 도착`}</small></div></div>
+  <div class="progress" style="background:var(--bg)"><i id="rnavBar" style="width:${arr?100:n.pct}%"></i></div></div>
+ <div class="bottom-cta" style="display:flex;flex-direction:column;gap:8px">${arr?`<button class="cta primary" data-a="arrive">주민센터에 도착 알리기</button>`
+  :`<button class="cta ${NAV.real?'soft':'primary'}" data-a="walk">${NAV.sim?'걷기 시연 멈추기':'걷기 시연'}</button>${NAV.real?`<button class="cta soft" data-a="reroute">경로 다시 찾기</button>`:''}`}</div>
+ <p class="note">${NAV.real?'휴대폰 GPS로 따라가요. 갈림길 25m 전에 진동으로 알려요 (왼쪽 2번 · 오른쪽 3번 · 경로 이탈 1번 길게 · 도착 2번 길게).':'위치를 허용하지 않아 예시 위치에서 출발해요. 걷기 시연으로 안내 과정을 볼 수 있어요.'} 도보 경로 © OpenStreetMap · OSRM</p>`;
+};
+function drawNavMap(){
+ const el=$('#lmapNav');if(!el||!hasLeaflet())return;
+ const Lf=window.L,r=NAV.route,s=NAV.dest;
+ MAP=Lf.map(el,{zoomControl:false,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false}).setView([NAV.me.lat,NAV.me.lon],17);
+ Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(MAP);
+ if(r){mapLayers.rest=Lf.polyline(r.pts.map(p=>[p.lat,p.lon]),{color:'#E2560B',weight:7,opacity:.9}).addTo(MAP);
+  mapLayers.done=Lf.polyline([],{color:'#8B95A1',weight:7,opacity:.8}).addTo(MAP);mapLayers.gap=Lf.polyline([],{color:'#3182F6',weight:3,dashArray:'2 7',lineCap:'round'}).addTo(MAP)}
+ Lf.marker([s.lat,s.lon],{icon:pinIcon(X.check.replace('<svg','<svg width="14" height="14"'),'var(--ok)',true)}).addTo(MAP);
+ mapLayers.me=Lf.marker([NAV.me.lat,NAV.me.lon],{icon:meIcon(NAV.heading),zIndexOffset:1000}).addTo(MAP);
+ MAP.fitBounds([[NAV.me.lat,NAV.me.lon],[s.lat,s.lon]].concat(r?r.pts.map(p=>[p.lat,p.lon]):[]),{padding:[30,30],maxZoom:17});
+ mapLayers.follow=true;MAP.on('dragstart',()=>mapLayers.follow=false);
+ syncNavMap();
+}
+function syncNavMap(){
+ if(!MAP||!mapLayers.me)return;const r=NAV.route;
+ mapLayers.me.setLatLng([NAV.me.lat,NAV.me.lon]);mapLayers.me.setIcon(meIcon(NAV.heading!=null?NAV.heading:(NAV.sim?NAV.simBr:null)));
+ if(r&&mapLayers.done){const pr=project(r,NAV.me),q=pointAt(r,pr.along),qq=[q.lat,q.lon];mapLayers.done.setLatLngs(pr.along>1?r.pts.slice(0,pr.i).map(p=>[p.lat,p.lon]).concat([qq]):[]);mapLayers.rest.setLatLngs([qq].concat(r.pts.slice(pr.i).map(p=>[p.lat,p.lon])));if(mapLayers.gap)mapLayers.gap.setLatLngs(pr.d>8?[[NAV.me.lat,NAV.me.lon],qq]:[])}
+ if(mapLayers.follow&&NAV.sim)MAP.panTo([NAV.me.lat,NAV.me.lon],{animate:false});
+}
+function updateNav(){
+ if(cur().v!=='nav')return;const ins=instr(),n=navNums();
+ const set=(id,v,html)=>{const e=document.getElementById(id);if(e){if(html)e.innerHTML=v;else e.textContent=v}};
+ set('rnavBig',ins.big,1);set('rnavSub',ins.sub,1);set('rnavLeft',dist(n.left));set('rnavEta',`${n.min}분 · ${fmtETA(n.left/1.2)} 도착`);
+ const bar=$('#rnavBar');if(bar)bar.style.width=n.pct+'%';
+ const ar=$('#rnavAr');if(ar)ar.style.transform=`rotate(${relArrow()}deg)`;
+ syncNavMap();txNode($('#main'));
+}
+walkToggle=function(){
+ if(NAV.sim){clearInterval(NAV.sim);NAV.sim=null;render();return}
+ if(!NAV.route){toast('경로를 찾는 중이에요');return}
+ let a=NAV.along;
+ NAV.sim=setInterval(()=>{if(cur().v!=='nav'){clearInterval(NAV.sim);NAV.sim=null;return}
+  a=Math.min(NAV.route.total,a+18);const q=pointAt(NAV.route,a);NAV.simBr=q.br;onMove({lat:q.lat,lon:q.lon})},600);
+ render();
+};
+sendArrive=function(){const s=NAV.dest||navTarget();sendCenter(`[SAFE SIGNAL] ${P.name||'SAFE SIGNAL 사용자'}: ${s.name}에 도착했어요.${S.loc&&Loc.pos?` 위치: ${whereText()}.`:''}`,`${s.name}에 도착했어요`)};
+
+/* 나침반 */
+let compassOn=false;
+function onOri(e){let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;if(h==null)return;
+ const sc=(screen.orientation&&screen.orientation.angle)||0;NAV.heading=(h+sc)%360;
+ if(!onOri.t){onOri.t=setTimeout(()=>{onOri.t=null;if(NAV.on){const ar=$('#rnavAr');if(ar)ar.style.transform=`rotate(${relArrow()}deg)`;if(mapLayers.me)mapLayers.me.setIcon(meIcon(NAV.heading))}},250)}}
+function startCompass(){if(compassOn)return;compassOn=true;addEventListener('deviceorientationabsolute',onOri);addEventListener('deviceorientation',onOri)}
+function stopCompass(){compassOn=false;removeEventListener('deviceorientationabsolute',onOri);removeEventListener('deviceorientation',onOri);NAV.heading=null}
+
+/* ---------- 렌더 훅 ---------- */
+const _render=render;
+render=function(dir){
+ killMap();
+ const c=cur();
+ if(c.v!=='nav'&&NAV.on)stopNav();
+ if(c.v==='nav'&&(!NAV.on||NAV.sid!==c.sid)){initNav(c.sid,c.d);setTimeout(runNav)}
+ if((c.v==='sos'||c.v==='center')&&Loc.st==='ok'&&Loc.pos&&Date.now()-Loc.pos.ts>60000)setTimeout(()=>locate(true));
+ _render(dir);
+ setTimeout(()=>{if(c.v==='evac')drawEvacMap();if(c.v==='nav'&&NAV.dest&&NAV.me)drawNavMap()},0);
+};
+
+/* ---------- 새 버튼 동작 ---------- */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const k=b.dataset.a;
+ if(k==='navStart'&&window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().catch(()=>{})}
+ if(k==='locate'){locate().then(p=>{if(p)toast(`현재 위치: ${Loc.addr||Loc.area||'확인했어요'}`)})}
+ else if(k==='shelRetry')Shel.ensure(true);
+ else if(k==='reroute'){if(NAV.me&&NAV.dest){NAV.lastReroute=Date.now();fetchRoute(Loc.pos&&NAV.real?Loc.pos:NAV.me,NAV.dest).then(()=>{render();toast('경로를 다시 찾았어요')})}}
+ else if(k==='pSave'){readProfile();toast('저장했어요');back()}
+ else if(k==='pFill'){readProfile();locate(true).then(()=>{if(Loc.addr){P.addr=Loc.addr;saveP();render();toast('현재 위치로 채웠어요')}else toast(Loc.st==='denied'?'브라우저에서 위치 권한을 허용해 주세요':'현재 위치를 확인하지 못했어요')})}
+ else if(k==='obLoc'){locate().then(()=>renderOb())}
+});
+/* 처음 설정 '시작하기'를 누를 때 아직 위치를 안 쓰면 한 번 묻는다 (사용자 클릭 안에서) */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a="ob"][data-k="next"]');if(b&&S.ob&&S.ob.step===5&&!Loc.pos&&Loc.st!=='denied')locate(true)},true);
+
+/* 시작: 저장된 위치로 화면을 그리고, 이미 허용돼 있으면 새로 고친다 */
+render();
+if(Loc.pos&&navigator.onLine&&!Shel.real())Shel.ensure();
 
 </script>
 </body>
